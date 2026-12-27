@@ -11,6 +11,10 @@ const PlaylistsSearch = Schema.Struct({
 export const Route = createFileRoute('/_authed/playlists/')({
   validateSearch: (search) => Schema.decodeUnknownSync(PlaylistsSearch)(search),
   loaderDeps: ({ search }) => ({ dir: search.dir ?? 'asc' }),
-  loader: ({ deps, context: { queryClient } }) => queryClient.ensureQueryData(playlistQueries.list(deps)),
+  loader: ({ deps, context: { queryClient } }) => 
+    Promise.all([
+      queryClient.ensureQueryData(playlistQueries.list(deps)),
+      queryClient.ensureQueryData(playlistQueries.upcoming()),
+    ]),
   component: PlaylistsPage,
 })

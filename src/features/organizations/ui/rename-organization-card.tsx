@@ -11,7 +11,7 @@ export function RenameOrganizationCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Chorale</CardTitle>
+        <CardTitle>Nom de votre chorale</CardTitle>
         <CardDescription>Le nom affiché aux membres et sur les invitations</CardDescription>
       </CardHeader>
       <CardContent>
@@ -22,7 +22,7 @@ export function RenameOrganizationCard() {
             name={activeOrganization.name}
           />
         ) : (
-          <p className="text-sm text-muted-foreground">Chargement…</p>
+          <p className="text-base text-muted-foreground">Chargement…</p>
         )}
       </CardContent>
     </Card>
@@ -65,8 +65,8 @@ function RenameOrganizationForm({ organizationId, name }: { organizationId: stri
         listeners={{ onChange: () => setSaved(false) }}
         children={(field) => <field.TextField label="Nom de la chorale" />}
       />
-      {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
-      {saved ? <p className="text-sm text-muted-foreground">Nom enregistré</p> : null}
+      {serverError ? <p className="text-base text-destructive">{serverError}</p> : null}
+      {saved ? <p className="text-base text-muted-foreground">Nom enregistré</p> : null}
       <form.AppForm>
         <form.SubmitButton label="Renommer" pendingLabel="Enregistrement…" />
       </form.AppForm>

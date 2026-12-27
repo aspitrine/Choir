@@ -1,13 +1,17 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { ExternalLink, Link2, Link2Off } from 'lucide-react'
 import { Button } from '@/shared/ui/primitives/button'
-import { Badge } from '@/shared/ui/primitives/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/primitives/card'
-import { Checkbox } from '@/shared/ui/primitives/checkbox'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/ui/primitives/dialog'
 import { createShareLinkFn, revokeShareLinkFn } from '@/features/sharing/server/sharing.functions'
 import { playlistKeys } from '@/features/playlists/ui/queries'
+import { AudienceField, audienceGroupIds, audienceOf, isAudienceComplete } from '@/features/groups/ui/audience-field'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
 import { CopyLinkButton } from '@/shared/ui/copy-link-button'
+import { ManageMenu } from '@/shared/ui/manage-menu'
+import { Section } from '@/shared/ui/page'
+
+type Group = { id: string; name: string }
 
 export function ShareLinksCard({
   playlistId,
@@ -18,22 +22,16 @@ export function ShareLinksCard({
   playlistId: string
   shareLinks: Array<{
     link: { id: string; token: string; revokedAt: string | Date | null }
-    groups: Array<{ id: string; name: string }>
+    groups: Array<Group>
   }>
-  allGroups: Array<{ id: string; name: string }>
+  allGroups: Array<Group>
   isManager: boolean
 }) {
   const confirm = useConfirm()
-  const [groupIds, setGroupIds] = useState<Set<string>>(new Set())
-  const invalidates = [playlistKeys.shareLinks(playlistId)]
-  const createLink = useMutation({
-    mutationFn: (ids: Array<string>) => createShareLinkFn({ data: { playlistId, groupIds: ids } }),
-    meta: { errorMessage: 'Création du lien impossible', invalidates },
-    onSuccess: () => setGroupIds(new Set()),
-  })
+  const [createOpen, setCreateOpen] = useState(false)
   const revokeLink = useMutation({
     mutationFn: (shareLinkId: string) => revokeShareLinkFn({ data: { shareLinkId } }),
-    meta: { errorMessage: 'Révocation impossible', invalidates },
+    meta: { errorMessage: 'Désactivation impossible', invalidates: [playlistKeys.shareLinks(playlistId)] },
   })
   // Read after mount only — window.location during SSR would mismatch the client render.
   const [origin, setOrigin] = useState('')
@@ -42,86 +40,137 @@ export function ShareLinksCard({
   const active = shareLinks.filter((s) => !s.link.revokedAt)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Liens de partage</CardTitle>
-        <CardDescription>
-          Aucun groupe sélectionné = tous les fichiers sont visibles
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {isManager ? (
-          <>
-            {allGroups.length > 0 ? (
-              <div className="space-y-1.5">
-                <p className="text-sm font-medium">Groupes</p>
-                <div className="flex flex-wrap gap-3">
-                  {allGroups.map((grp) => (
-                    <label key={grp.id} className="flex items-center gap-1.5 text-sm">
-                      <Checkbox
-                        checked={groupIds.has(grp.id)}
-                        onCheckedChange={(checked) => {
-                          const next = new Set(groupIds)
-                          if (checked === true) next.add(grp.id)
-                          else next.delete(grp.id)
-                          setGroupIds(next)
-                        }}
-                      />
-                      {grp.name}
-                    </label>
-                  ))}
+    <Section
+      title="Partager"
+      description="Avec un lien, chacun peut écouter et lire les partitions sans créer de compte."
+    >
+      {active.length > 0 ? (
+        <ul aria-label="Liens de partage" className="divide-y border-y">
+          {active.map(({ link, groups }) => {
+            const audience = groups.length === 0 ? 'Tout le monde' : groups.map((g) => g.name).join(', ')
+            const url = `${origin}/s/${link.token}`
+            return (
+              <li key={link.id} className="space-y-3 py-4">
+                <div>
+                  <p className="text-lg font-medium break-words">{audience}</p>
+                  <p className="text-muted-foreground">
+                    {groups.length === 0 ? 'Tous les fichiers' : 'Leurs fichiers et les fichiers communs'}
+                  </p>
                 </div>
-              </div>
-            ) : null}
-            <Button disabled={createLink.isPending} onClick={() => createLink.mutate([...groupIds])}>
-              {createLink.isPending ? 'Création…' : 'Créer un lien'}
-            </Button>
-          </>
-        ) : null}
-
-        <div className="space-y-2">
-          {active.map(({ link, groups }) => (
-            <div key={link.id} className="space-y-1 rounded-md border px-3 py-2 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <code className="truncate text-xs">{origin}/s/{link.token}</code>
-                <div className="flex shrink-0 items-center gap-3">
-                  <CopyLinkButton url={`${origin}/s/${link.token}`} />
+                <div className="flex flex-wrap gap-2">
+                  <CopyLinkButton url={url} />
+                  <Button variant="ghost" asChild>
+                    <a href={url} target="_blank" rel="noreferrer">
+                      <ExternalLink aria-hidden />
+                      Voir
+                    </a>
+                  </Button>
                   {isManager ? (
-                    <button
-                      className="text-xs text-destructive hover:underline"
-                      onClick={async () => {
-                        const ok = await confirm({
-                          title: 'Révoquer ce lien',
-                          description: 'Le lien cessera de fonctionner immédiatement. Cette action est irréversible.',
-                          confirmLabel: 'Révoquer',
-                        })
-                        if (!ok) return
-                        revokeLink.mutate(link.id)
-                      }}
-                    >
-                      Révoquer
-                    </button>
+                    <ManageMenu
+                      name={`le lien pour ${audience}`}
+                      actions={[
+                        {
+                          label: 'Désactiver ce lien',
+                          icon: Link2Off,
+                          destructive: true,
+                          onSelect: async () => {
+                            const ok = await confirm({
+                              title: 'Désactiver ce lien ?',
+                              description:
+                                "Les personnes qui l'ont reçu ne pourront plus l'ouvrir. Il ne pourra pas être réactivé, mais vous pourrez en créer un autre.",
+                              confirmLabel: 'Désactiver',
+                            })
+                            if (!ok) return
+                            revokeLink.mutate(link.id)
+                          },
+                        },
+                      ]}
+                    />
                   ) : null}
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                {groups.length === 0 ? (
-                  <span className="text-xs text-muted-foreground">Tout le monde</span>
-                ) : (
-                  groups.map((g) => (
-                    <Badge key={g.id} variant="secondary">
-                      {g.name}
-                    </Badge>
-                  ))
-                )}
-              </div>
-            </div>
-          ))}
-          {active.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucun lien actif</p>
-          ) : null}
-        </div>
-      </CardContent>
-    </Card>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">Aucun lien pour l'instant</p>
+      )}
+
+      {isManager ? (
+        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <DialogTrigger asChild>
+            <Button variant={active.length > 0 ? 'outline' : 'default'}>
+              <Link2 aria-hidden />
+              Créer un lien
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <CreateLinkForm
+              playlistId={playlistId}
+              allGroups={allGroups}
+              origin={origin}
+              onClose={() => setCreateOpen(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
+    </Section>
+  )
+}
+
+function CreateLinkForm({
+  playlistId,
+  allGroups,
+  origin,
+  onClose,
+}: {
+  playlistId: string
+  allGroups: Array<Group>
+  origin: string
+  onClose: () => void
+}) {
+  const [audience, setAudience] = useState(audienceOf)
+  const createLink = useMutation({
+    mutationFn: (groupIds: Array<string>) => createShareLinkFn({ data: { playlistId, groupIds } }),
+    meta: { errorMessage: 'Création du lien impossible', invalidates: [playlistKeys.shareLinks(playlistId)] },
+  })
+
+  if (createLink.data) {
+    const url = `${origin}/s/${createLink.data.token}`
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Votre lien est prêt</DialogTitle>
+          <DialogDescription>Copiez-le, puis collez-le dans un message ou un e-mail à votre chorale.</DialogDescription>
+        </DialogHeader>
+        <p className="rounded-lg bg-muted p-3 break-all select-all">{url}</p>
+        <CopyLinkButton url={url} variant="default" />
+        <Button variant="outline" onClick={onClose}>
+          Terminé
+        </Button>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Créer un lien</DialogTitle>
+        <DialogDescription>Toute personne qui reçoit ce lien pourra ouvrir la playlist.</DialogDescription>
+      </DialogHeader>
+      <AudienceField
+        allGroups={allGroups}
+        value={audience}
+        onChange={setAudience}
+        everyoneHint="Le lien montre tous les fichiers."
+        limitedHint="Le lien montre leurs fichiers et les fichiers communs."
+      />
+      <Button
+        disabled={createLink.isPending || !isAudienceComplete(audience)}
+        onClick={() => createLink.mutate(audienceGroupIds(audience))}
+      >
+        {createLink.isPending ? 'Création…' : 'Créer ce lien'}
+      </Button>
+    </>
   )
 }

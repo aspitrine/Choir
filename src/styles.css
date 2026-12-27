@@ -64,24 +64,24 @@ body {
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: #f7f8f4;
+  --foreground: #192f2a;
+  --card: #ffffff;
+  --card-foreground: #192f2a;
+  --popover: #ffffff;
+  --popover-foreground: #192f2a;
+  --primary: #12634e;
+  --primary-foreground: #ffffff;
+  --secondary: #dfefe6;
+  --secondary-foreground: #0f4a3b;
+  --muted: #eef2ec;
+  --muted-foreground: #50635c;
+  --accent: #e6f1ea;
+  --accent-foreground: #192f2a;
+  --destructive: #b3261e;
+  --border: #d6dfd8;
+  --input: #799087;
+  --ring: #12634e;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -141,5 +141,22 @@ body {
   }
   html {
     @apply font-sans;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+/* Bars fixed to the bottom of the screen: whatever sits above them adds these heights. */
+:root {
+  --bottom-nav-height: 0px;
+  --player-height: 0px;
+}
+:root:has([data-now-playing]) {
+  --player-height: calc(4rem + env(safe-area-inset-bottom));
+}
+@media (width < 48rem) {
+  :root:has([data-bottom-nav]) {
+    --bottom-nav-height: calc(4.25rem + env(safe-area-inset-bottom));
   }
 }

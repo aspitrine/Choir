@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { director } from './env'
-import { gotoHydrated, openCreateDialog } from './helpers'
+import { choose, gotoHydrated, manage, openCreateDialog } from './helpers'
 
 test('an invited singer creates an account, joins the choir with read-only access', async ({ page, browser }) => {
   const run = Date.now().toString(36)
@@ -8,27 +8,27 @@ test('an invited singer creates an account, joins the choir with read-only acces
   const voice = `Alto ${run}`
 
   await gotoHydrated(page, '/groups')
-  const groupDialog = await openCreateDialog(page, 'Nouveau groupe')
+  const groupDialog = await openCreateDialog(page, 'Créer un groupe')
   await groupDialog.getByLabel('Nom').fill(voice)
-  await groupDialog.getByRole('button', { name: 'Créer' }).click()
+  await groupDialog.getByRole('button', { name: 'Créer ce groupe' }).click()
   await expect(groupDialog).toBeHidden()
 
   await gotoHydrated(page, '/members')
   const dialog = await openCreateDialog(page, "Inviter quelqu'un")
   await dialog.getByLabel('Prénom').fill('Jeanne')
   await dialog.getByLabel('Email').fill(email)
-  await dialog.getByLabel('Rôle').selectOption('member')
+  await choose(page, dialog.getByLabel('Rôle'), 'Membre (écoute et consulte)')
   await dialog.getByLabel(voice).check()
-  await dialog.getByRole('button', { name: "Générer le lien d'invitation" }).click()
+  await dialog.getByRole('button', { name: "Créer le lien d'invitation" }).click()
   const link = (await dialog.locator('code').textContent())!.trim()
   expect(link).toContain('/accept-invite/')
 
   expect(new URL(link).searchParams.get('k')).toMatch(/^[\w-]{43}$/)
-  await dialog.getByRole('button', { name: 'Fermer' }).click()
+  await dialog.getByRole('button', { name: 'Terminé' }).click()
 
   // A pending invitation can be corrected; the link stays the same while the email does.
-  const invitationRow = page.getByRole('row').filter({ hasText: email })
-  await invitationRow.getByRole('button', { name: 'Modifier' }).click()
+  const invitationRow = page.getByRole('list', { name: 'Invitations' }).getByRole('listitem').filter({ hasText: email })
+  await manage(page, 'Jeanne', 'Modifier')
   const editInvite = page.getByRole('dialog', { name: "Modifier l'invitation" })
   await expect(editInvite.getByLabel('Prénom')).toHaveValue('Jeanne')
   await editInvite.getByLabel('Nom', { exact: true }).fill('Durand')
@@ -85,32 +85,32 @@ test('an invited singer creates an account, joins the choir with read-only acces
   // Members can browse but not edit.
   await gotoHydrated(pub, '/songs')
   await expect(pub.getByRole('heading', { name: 'Chants' })).toBeVisible()
-  await expect(pub.getByRole('button', { name: 'Nouveau chant' })).toHaveCount(0)
+  await expect(pub.getByRole('button', { name: 'Ajouter un chant' })).toHaveCount(0)
   // Member and invitation lists (emails, invite links) are for managers only.
   await gotoHydrated(pub, '/members')
   await expect(pub).toHaveURL(/\/dashboard/)
 
   // The director now sees the new member, with the voice granted by the invitation.
   await page.reload()
-  const memberRow = page.getByRole('row').filter({ hasText: email })
+  const memberRow = page.getByRole('list', { name: 'Membres' }).getByRole('listitem').filter({ hasText: email })
   await expect(memberRow).toBeVisible()
   await expect(memberRow.getByText(voice)).toBeVisible()
 
   // Role and groups are edited together, and the row shows the result right away.
-  await memberRow.getByRole('button', { name: 'Modifier' }).click()
+  await manage(page, 'Jeanne Choriste', 'Modifier')
   const editMember = page.getByRole('dialog', { name: 'Modifier Jeanne Choriste' })
   await expect(editMember.getByLabel('Email')).toHaveValue(email)
   await editMember.getByLabel('Nom').fill('Jeanne Martin')
-  await editMember.getByLabel('Rôle').selectOption('admin')
+  await choose(page, editMember.getByLabel('Rôle'), 'Responsable (peut tout modifier)')
   await editMember.getByLabel(voice).uncheck()
   await editMember.getByRole('button', { name: 'Enregistrer' }).click()
   await expect(editMember).toBeHidden()
-  await expect(memberRow.getByRole('cell', { name: 'Admin', exact: true })).toBeVisible()
-  await expect(memberRow.getByText('Tout le monde')).toBeVisible()
-  await expect(memberRow.getByRole('cell', { name: 'Jeanne Martin' })).toBeVisible()
+  await expect(memberRow.getByText('Responsable', { exact: true })).toBeVisible()
+  await expect(memberRow.getByText(voice)).toHaveCount(0)
+  await expect(memberRow.getByText('Jeanne Martin', { exact: true })).toBeVisible()
 
   // Once removed, the singer's still-open session loses access to the choir.
-  await memberRow.getByRole('button', { name: 'Retirer' }).click()
+  await manage(page, 'Jeanne Martin', 'Retirer de la chorale')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Retirer' }).click()
   // The table is aria-hidden while the dialog is open: wait for it to close first.
   await expect(page.getByRole('alertdialog')).toBeHidden()

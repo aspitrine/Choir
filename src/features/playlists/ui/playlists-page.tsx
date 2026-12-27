@@ -1,9 +1,8 @@
-import { Link, getRouteApi, useNavigate } from '@tanstack/react-router'
+import { getRouteApi } from '@tanstack/react-router'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { toggleSort, type Sort } from '@/shared/domain/sorting'
+import { ListMusic, Plus } from 'lucide-react'
 import { Button } from '@/shared/ui/primitives/button'
-import { Card, CardContent } from '@/shared/ui/primitives/card'
 import {
   Dialog,
   DialogContent,
@@ -12,12 +11,13 @@ import {
   DialogDescription,
   DialogTrigger,
 } from '@/shared/ui/primitives/dialog'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/primitives/table'
-import { SortableTableHead } from '@/shared/ui/sortable-table-head'
+import { SortSelect } from '@/shared/ui/list-controls'
+import { EmptyState, Page, PageHeader } from '@/shared/ui/page'
 import { useAppForm } from '@/shared/ui/form/form'
 import { PlaylistForm } from '@/features/playlists/domain/playlist'
-import { createPlaylistFn, duplicatePlaylistFn } from '@/features/playlists/server/playlists.functions'
+import { createPlaylistFn } from '@/features/playlists/server/playlists.functions'
 import { playlistKeys, playlistQueries } from '@/features/playlists/ui/queries'
+import { PlaylistRows } from '@/features/playlists/ui/playlist-rows'
 import { useIsManager } from '@/features/auth/ui/queries'
 
 const routeApi = getRouteApi('/_authed/playlists/')
@@ -25,143 +25,64 @@ const routeApi = getRouteApi('/_authed/playlists/')
 export function PlaylistsPage() {
   const deps = routeApi.useLoaderDeps()
   const { data: playlists } = useSuspenseQuery(playlistQueries.list(deps))
+  const { data: upcoming } = useSuspenseQuery(playlistQueries.upcoming())
   const navigate = routeApi.useNavigate()
-  const sorting: Sort<'name'> = { sort: 'name', dir: deps.dir }
-  const sortBy = () => navigate({ search: (prev) => ({ ...prev, dir: toggleSort(sorting, 'name').dir }) })
   const isManager = useIsManager()
-  const [open, setOpen] = useState(isManager && playlists.length === 0)
-
-  return (
-    <div className="w-full space-y-6 p-8">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Playlists</h1>
-          <p className="text-sm text-muted-foreground">{playlists.length} playlist(s)</p>
-        </div>
-        {isManager ? (
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button>Nouvelle playlist</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Nouvelle playlist</DialogTitle>
-                <DialogDescription>Ex: Messe de Noël, Répétition du 12 mars…</DialogDescription>
-              </DialogHeader>
-              <CreatePlaylistDialogForm onCreated={() => setOpen(false)} />
-            </DialogContent>
-          </Dialog>
-        ) : null}
-      </header>
-
-      <Card>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <SortableTableHead label="Nom" column="name" current={sorting} onSort={sortBy} />
-                <TableHead>Description</TableHead>
-                {isManager ? <TableHead className="w-0" /> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {playlists.map((p) => (
-                <TableRow key={p.id}>
-                  <TableCell className="p-0">
-                    <Link to="/playlists/$playlistId" params={{ playlistId: p.id }} className="block px-4 py-2 font-medium">
-                      {p.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{p.description}</TableCell>
-                  {isManager ? (
-                    <TableCell>
-                      <DuplicatePlaylistDialog playlist={p} />
-                    </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
-              {playlists.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={isManager ? 3 : 2} className="text-center text-muted-foreground">
-                    Aucune playlist pour l'instant
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-/** Copies the songs and their order into a new playlist, e.g. to prepare next year's event from this one. */
-function DuplicatePlaylistDialog({ playlist }: { playlist: { id: string; name: string } }) {
   const [open, setOpen] = useState(false)
-  const navigate = useNavigate()
-  const duplicate = useMutation({
-    mutationFn: (name: string) => duplicatePlaylistFn({ data: { playlistId: playlist.id, name } }),
-    meta: { invalidates: [playlistKeys.all] },
-  })
+  const nextDates = new Map(upcoming.map((u) => [u.playlist.id, u.nextEventDate]))
 
-  const form = useAppForm({
-    defaultValues: { name: `${playlist.name} (copie)` },
-    validators: { onChange: PlaylistForm },
-    onSubmit: async ({ value }) => {
-      let copy
-      try {
-        copy = await duplicate.mutateAsync(value.name)
-      } catch {
-        return // shown inline below
-      }
-      setOpen(false)
-      await navigate({ to: '/playlists/$playlistId', params: { playlistId: copy.id } })
-    },
-  })
-
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) form.reset()
-        setOpen(next)
-      }}
-    >
+  const isEmpty = playlists.length === 0
+  const createDialog = isManager ? (
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          Dupliquer
+        <Button>
+          <Plus aria-hidden />
+          Créer une playlist
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Dupliquer la playlist</DialogTitle>
-          <DialogDescription>
-            Les chants de "{playlist.name}" sont copiés dans le même ordre. Les dates et liens de partage ne
-            sont pas copiés.
-          </DialogDescription>
+          <DialogTitle>Créer une playlist</DialogTitle>
+          <DialogDescription>Donnez-lui le nom de la répétition ou du concert.</DialogDescription>
         </DialogHeader>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            form.handleSubmit()
-          }}
-        >
-          <form.AppField
-            name="name"
-            children={(field) => <field.TextField label="Nom de la nouvelle playlist" autoFocus />}
-          />
-          {duplicate.isError ? <p className="text-sm text-destructive">Impossible de dupliquer la playlist</p> : null}
-          <form.AppForm>
-            <form.SubmitButton label="Dupliquer" pendingLabel="Duplication…" />
-          </form.AppForm>
-        </form>
+        <CreatePlaylistDialogForm
+          onCreated={(playlistId) => navigate({ to: '/playlists/$playlistId', params: { playlistId } })}
+        />
       </DialogContent>
     </Dialog>
+  ) : null
+
+  return (
+    <Page>
+      <PageHeader
+        title="Playlists"
+        description="Une playlist rassemble les chants d'une répétition ou d'un concert."
+        action={isEmpty ? null : createDialog}
+      />
+      {isEmpty ? (
+        <EmptyState icon={ListMusic} title="Aucune playlist pour l'instant" action={createDialog}>
+          {isManager
+            ? 'Créez-en une, ajoutez-y des chants, puis envoyez son lien à votre chorale.'
+            : 'Les playlists apparaîtront ici dès que les responsables de la chorale en auront créé.'}
+        </EmptyState>
+      ) : (
+        <>
+          <SortSelect
+            columns={[{ column: 'name', label: 'Nom' }]}
+            current={{ sort: 'name', dir: deps.dir }}
+            onSort={({ dir }) => navigate({ search: (prev) => ({ ...prev, dir }) })}
+          />
+          <PlaylistRows
+            label="Playlists"
+            rows={playlists.map((p) => ({ ...p, nextEventDate: nextDates.get(p.id) ?? null }))}
+          />
+        </>
+      )}
+    </Page>
   )
 }
 
-function CreatePlaylistDialogForm({ onCreated }: { onCreated: () => void }) {
+function CreatePlaylistDialogForm({ onCreated }: { onCreated: (playlistId: string) => void }) {
   const createPlaylist = useMutation({
     mutationFn: (name: string) => createPlaylistFn({ data: { name, description: null } }),
     meta: { invalidates: [playlistKeys.all] },
@@ -170,14 +91,14 @@ function CreatePlaylistDialogForm({ onCreated }: { onCreated: () => void }) {
   const form = useAppForm({
     defaultValues: { name: '' },
     validators: { onChange: PlaylistForm },
-    onSubmit: async ({ value, formApi }) => {
+    onSubmit: async ({ value }) => {
+      let playlist
       try {
-        await createPlaylist.mutateAsync(value.name)
+        playlist = await createPlaylist.mutateAsync(value.name)
       } catch {
         return // shown inline below
       }
-      formApi.reset()
-      onCreated()
+      onCreated(playlist.id)
     },
   })
 
@@ -193,9 +114,9 @@ function CreatePlaylistDialogForm({ onCreated }: { onCreated: () => void }) {
         name="name"
         children={(field) => <field.TextField label="Nom" placeholder="Messe de Noël" autoFocus />}
       />
-      {createPlaylist.isError ? <p className="text-sm text-destructive">Impossible de créer la playlist</p> : null}
+      {createPlaylist.isError ? <p className="text-base text-destructive">Impossible de créer la playlist</p> : null}
       <form.AppForm>
-        <form.SubmitButton label="Créer" pendingLabel="Création…" />
+        <form.SubmitButton label="Créer cette playlist" pendingLabel="Création…" />
       </form.AppForm>
     </form>
   )

@@ -24,7 +24,7 @@ export function Home() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-8">
+    <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-2xl">Chorale</CardTitle>
@@ -48,15 +48,16 @@ export function Home() {
           </Button>
 
           {!showPassword ? (
-            <button
+            <Button
               type="button"
-              className="w-full text-center text-xs text-muted-foreground hover:underline"
+              variant="link"
+              className="w-full"
               onClick={() => setShowPassword(true)}
             >
               Ou se connecter avec un mot de passe
-            </button>
+            </Button>
           ) : (
-            <form className="space-y-2 border-t pt-3" onSubmit={handlePasswordSignIn}>
+            <form className="space-y-3 border-t pt-3" onSubmit={handlePasswordSignIn}>
               <div className="space-y-1">
                 <Label htmlFor="login-email">Email</Label>
                 <Input
@@ -79,7 +80,7 @@ export function Home() {
                 />
               </div>
               {signInWithPassword.isError ? (
-                <p className="text-sm text-destructive">{signInWithPassword.error.message}</p>
+                <p className="text-base text-destructive">{signInWithPassword.error.message}</p>
               ) : null}
               <Button
                 type="submit"

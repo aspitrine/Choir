@@ -11,7 +11,7 @@ setup('director signs in with a password', async ({ page }) => {
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click()
 
   await expect(page).toHaveURL(/\/dashboard/)
-  await expect(page.getByRole('heading', { name: 'Tableau de bord' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Accueil' })).toBeVisible()
   // Single choir → selected automatically.
   await expect(page.getByRole('button', { name: director.org })).toBeVisible()
   await page.context().storageState({ path: 'e2e/.auth/director.json' })

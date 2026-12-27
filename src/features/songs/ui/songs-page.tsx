@@ -1,18 +1,18 @@
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { toggleSort } from '@/shared/domain/sorting'
+import { Music, Plus } from 'lucide-react'
+import type { Sort } from '@/shared/domain/sorting'
 import { Button } from '@/shared/ui/primitives/button'
-import { Card, CardContent } from '@/shared/ui/primitives/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/shared/ui/primitives/dialog'
-import { Input } from '@/shared/ui/primitives/input'
-import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/shared/ui/primitives/table'
-import { SortableTableHead } from '@/shared/ui/sortable-table-head'
+import { SearchInput, SortSelect } from '@/shared/ui/list-controls'
+import { EmptyState, IconTile, List, Page, PageHeader, RowContent, rowClass } from '@/shared/ui/page'
 import { TablePager } from '@/shared/ui/table-pager'
 import { useAppForm } from '@/shared/ui/form/form'
 import { CreateSongForm, type CreateSongInput, type SongSortColumn } from '@/features/songs/domain/song'
 import { createSongFn } from '@/features/songs/server/songs.functions'
 import { songKeys, songQueries } from '@/features/songs/ui/queries'
+import { SONG_SORT_COLUMNS } from '@/features/songs/ui/song-picker'
 import { useIsManager } from '@/features/auth/ui/queries'
 
 const routeApi = getRouteApi('/_authed/songs/')
@@ -25,9 +25,9 @@ export function SongsPage() {
   const isManager = useIsManager()
   const { q } = routeApi.useSearch()
   const navigate = routeApi.useNavigate()
-  const [open, setOpen] = useState(isManager && total === 0)
-  const sortBy = (column: SongSortColumn) =>
-    navigate({ search: (prev) => ({ ...prev, ...toggleSort(deps, column), page: undefined }) })
+  const [open, setOpen] = useState(false)
+  const sortBy = (sort: Sort<SongSortColumn>) =>
+    navigate({ search: (prev) => ({ ...prev, ...sort, page: undefined }) })
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   const [searchInput, setSearchInput] = useState(q ?? '')
@@ -42,81 +42,82 @@ export function SongsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchInput])
 
+  // One button at a time: in the header, or in the middle of an empty list.
+  const isEmpty = total === 0 && !q
+  const createDialog = isManager ? (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button>
+          <Plus aria-hidden />
+          Ajouter un chant
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ajouter un chant</DialogTitle>
+          <DialogDescription>
+            Le titre suffit. Vous ajouterez les partitions et les enregistrements juste après.
+          </DialogDescription>
+        </DialogHeader>
+        <CreateSongDialogForm
+          onCreated={(songId) => navigate({ to: '/songs/$songId', params: { songId } })}
+        />
+      </DialogContent>
+    </Dialog>
+  ) : null
+
   return (
-    <div className="w-full space-y-6 p-8">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Chants</h1>
-          <p className="text-sm text-muted-foreground">{total} chant(s)</p>
-        </div>
-        {isManager ? (
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button>Nouveau chant</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Nouveau chant</DialogTitle>
-                <DialogDescription>Titre requis, le reste est optionnel</DialogDescription>
-              </DialogHeader>
-              <CreateSongDialogForm onCreated={() => setOpen(false)} />
-            </DialogContent>
-          </Dialog>
-        ) : null}
-      </header>
+    <Page>
+      <PageHeader
+        title="Chants"
+        description="Choisissez un chant pour l'écouter ou lire sa partition."
+        action={isEmpty ? null : createDialog}
+      />
 
-      <Card>
-        <CardContent className="space-y-3">
-          <Input
-            value={searchInput}
-            placeholder="Rechercher un titre ou compositeur…"
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <SortableTableHead label="Titre" column="title" current={deps} onSort={sortBy} />
-                <SortableTableHead label="Compositeur" column="composer" current={deps} onSort={sortBy} />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+      {isEmpty ? (
+        <EmptyState icon={Music} title="Aucun chant pour l'instant" action={createDialog}>
+          {isManager
+            ? 'Commencez par ajouter un premier chant de votre répertoire.'
+            : 'Les chants apparaîtront ici dès que les responsables de la chorale en auront ajouté.'}
+        </EmptyState>
+      ) : (
+        <>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <SearchInput
+              value={searchInput}
+              placeholder="Rechercher un titre ou compositeur…"
+              onChange={setSearchInput}
+            />
+            <SortSelect columns={SONG_SORT_COLUMNS} current={deps} onSort={sortBy} />
+          </div>
+          {songs.length === 0 ? (
+            <EmptyState icon={Music} title="Aucun chant trouvé">
+              Vérifiez l'orthographe, ou essayez avec un seul mot.
+            </EmptyState>
+          ) : (
+            <List label="Chants">
               {songs.map((song) => (
-                <TableRow key={song.id} className="cursor-pointer">
-                  <TableCell className="p-0">
-                    <Link
-                      to="/songs/$songId"
-                      params={{ songId: song.id }}
-                      className="block px-4 py-2 font-medium"
-                    >
-                      {song.title}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">{song.composer}</TableCell>
-                </TableRow>
+                <li key={song.id}>
+                  <Link to="/songs/$songId" params={{ songId: song.id }} className={rowClass}>
+                    <RowContent lead={<IconTile icon={Music} />} title={song.title} detail={song.composer} />
+                  </Link>
+                </li>
               ))}
-              {songs.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={2} className="text-center text-muted-foreground">
-                    Aucun résultat
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-
+            </List>
+          )}
           <TablePager
             page={page}
             totalPages={totalPages}
             onPrev={() => navigate({ search: (prev) => ({ ...prev, page: page - 1 }) })}
             onNext={() => navigate({ search: (prev) => ({ ...prev, page: page + 1 }) })}
           />
-        </CardContent>
-      </Card>
-    </div>
+        </>
+      )}
+    </Page>
   )
 }
 
-function CreateSongDialogForm({ onCreated }: { onCreated: () => void }) {
+function CreateSongDialogForm({ onCreated }: { onCreated: (songId: string) => void }) {
   const createSong = useMutation({
     mutationFn: (data: CreateSongInput) => createSongFn({ data }),
     meta: { invalidates: [songKeys.all] },
@@ -131,9 +132,10 @@ function CreateSongDialogForm({ onCreated }: { onCreated: () => void }) {
       tempo: '',
     },
     validators: { onChange: CreateSongForm },
-    onSubmit: async ({ value, formApi }) => {
+    onSubmit: async ({ value }) => {
+      let song
       try {
-        await createSong.mutateAsync({
+        song = await createSong.mutateAsync({
           title: value.title,
           composer: value.composer || null,
           arranger: value.arranger || null,
@@ -144,8 +146,7 @@ function CreateSongDialogForm({ onCreated }: { onCreated: () => void }) {
       } catch {
         return // shown inline below
       }
-      formApi.reset()
-      onCreated()
+      onCreated(song.id)
     },
   })
 
@@ -161,15 +162,20 @@ function CreateSongDialogForm({ onCreated }: { onCreated: () => void }) {
         name="title"
         children={(field) => <field.TextField label="Titre" placeholder="Amazing Grace" autoFocus />}
       />
-      <form.AppField name="composer" children={(field) => <field.TextField label="Compositeur" />} />
-      <form.AppField name="arranger" children={(field) => <field.TextField label="Arrangeur" />} />
-      <div className="grid grid-cols-2 gap-3">
-        <form.AppField name="key" children={(field) => <field.TextField label="Tonalité" placeholder="Ré majeur" />} />
-        <form.AppField name="tempo" children={(field) => <field.TextField label="Tempo" placeholder="90 BPM" />} />
-      </div>
-      {createSong.isError ? <p className="text-sm text-destructive">Impossible de créer le chant</p> : null}
+      <form.AppField name="composer" children={(field) => <field.TextField label="Compositeur (facultatif)" />} />
+      <details>
+        <summary className="min-h-11 cursor-pointer py-2 font-medium text-primary">Ajouter plus de détails</summary>
+        <div className="space-y-3 pt-1">
+          <form.AppField name="arranger" children={(field) => <field.TextField label="Arrangeur" />} />
+          <div className="grid grid-cols-2 gap-3">
+            <form.AppField name="key" children={(field) => <field.TextField label="Tonalité" placeholder="Ré majeur" />} />
+            <form.AppField name="tempo" children={(field) => <field.TextField label="Tempo" placeholder="90 BPM" />} />
+          </div>
+        </div>
+      </details>
+      {createSong.isError ? <p className="text-base text-destructive">Impossible de créer le chant</p> : null}
       <form.AppForm>
-        <form.SubmitButton label="Créer" pendingLabel="Création…" />
+        <form.SubmitButton label="Ajouter ce chant" pendingLabel="Ajout…" />
       </form.AppForm>
     </form>
   )

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/sha
 import { Input } from '@/shared/ui/primitives/input'
 import { Label } from '@/shared/ui/primitives/label'
 import { authClient, useSession, signIn, signOut } from '@/features/auth/ui/auth-client'
+import { roleDescription } from '@/features/members/ui/role-labels'
 import { acceptInvitationFn } from '@/features/members/server/members.functions'
 
 const routeApi = getRouteApi('/accept-invite/$invitationId')
@@ -13,10 +14,6 @@ const routeApi = getRouteApi('/accept-invite/$invitationId')
 type InvitationInfo = {
   organizationName: string
   role: string
-}
-
-function roleLabel(role: string) {
-  return role === 'member' ? 'Utilisateur (consultation seule)' : 'Admin (création / modification / suppression)'
 }
 
 export function AcceptInvitePage() {
@@ -57,7 +54,7 @@ export function AcceptInvitePage() {
   })
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-8">
+    <div className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>{orgName ? `Rejoindre ${orgName}` : 'Invitation'}</CardTitle>
@@ -67,12 +64,12 @@ export function AcceptInvitePage() {
         </CardHeader>
         <CardContent className="space-y-4">
           {sessionPending ? (
-            <p className="text-sm text-muted-foreground">Chargement…</p>
+            <p className="text-base text-muted-foreground">Chargement…</p>
           ) : !session ? (
             <SignInOptions invitedEmail={invitedEmail} inviteeName={inviteeName} callbackURL={callbackURL} />
           ) : emailMismatch ? (
             <div className="space-y-2">
-              <p className="text-sm text-destructive">
+              <p className="text-base text-destructive">
                 Vous êtes connecté·e avec {session.user.email}, mais cette invitation est pour {invitedEmail}.
               </p>
               <Button variant="outline" className="w-full" onClick={() => signOut()}>
@@ -80,19 +77,19 @@ export function AcceptInvitePage() {
               </Button>
             </div>
           ) : invitationQuery.isError ? (
-            <p className="text-sm text-destructive">
+            <p className="text-base text-destructive">
               Cette invitation n'est plus valide (expirée, révoquée ou déjà acceptée).
             </p>
           ) : !invitation ? (
-            <p className="text-sm text-muted-foreground">Chargement…</p>
+            <p className="text-base text-muted-foreground">Chargement…</p>
           ) : (
             <div className="space-y-3">
-              <p className="text-sm">
+              <p className="text-base">
                 Rejoindre <span className="font-medium">{invitation.organizationName}</span> en tant que{' '}
-                <span className="font-medium">{roleLabel(invitation.role)}</span>.
+                <span className="font-medium">{roleDescription(invitation.role)}</span>.
               </p>
               {accept.isError ? (
-                <p className="text-sm text-destructive">
+                <p className="text-base text-destructive">
                   Impossible d'accepter l'invitation. Vérifiez que vous utilisez le lien complet reçu.
                 </p>
               ) : null}
@@ -147,15 +144,16 @@ function SignInOptions({
       </Button>
 
       {!showPasswordForm ? (
-        <button
+        <Button
           type="button"
-          className="w-full text-center text-xs text-muted-foreground hover:underline"
+          variant="link"
+          className="w-full"
           onClick={() => setShowPasswordForm(true)}
         >
           Ou créer un compte avec un mot de passe
-        </button>
+        </Button>
       ) : (
-        <form className="space-y-2 border-t pt-3" onSubmit={handlePasswordSignUp}>
+        <form className="space-y-3 border-t pt-3" onSubmit={handlePasswordSignUp}>
           <div className="space-y-1">
             <Label htmlFor="invite-name">Nom</Label>
             <Input id="invite-name" required value={name} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -175,7 +173,7 @@ function SignInOptions({
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-          {signUp.isError ? <p className="text-sm text-destructive">{signUp.error.message}</p> : null}
+          {signUp.isError ? <p className="text-base text-destructive">{signUp.error.message}</p> : null}
           <Button type="submit" className="w-full" disabled={signUp.isPending || signUp.isSuccess}>
             {signUp.isPending || signUp.isSuccess ? 'Création…' : 'Créer mon compte'}
           </Button>

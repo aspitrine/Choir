@@ -64,27 +64,25 @@ export function OrgSwitcher() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="lg" className="gap-2 px-4">
-            {activeOrganization?.name ?? 'Sélectionner une chorale'}
-            <ChevronDown className="size-4 text-muted-foreground" />
+          <Button variant="ghost" className="min-w-0 shrink justify-start gap-2 px-2 text-lg font-semibold md:w-full">
+            <span className="truncate">{activeOrganization?.name ?? 'Sélectionner une chorale'}</span>
+            <ChevronDown className="text-muted-foreground" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuContent align="start" className="w-auto min-w-64">
           {organizations?.map((org) => (
             <DropdownMenuItem
               key={org.id}
-              className="gap-2 px-2.5 py-2"
               onSelect={() => switchTo(org.id)}
             >
               {org.name}
               {org.id === activeOrganization?.id ? (
-                <span className="ml-auto text-xs text-muted-foreground">Active</span>
+                <span className="ml-auto text-muted-foreground">Active</span>
               ) : null}
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            className="gap-2 px-2.5 py-2"
             onSelect={() => setCreateOpen(true)}
           >
             <Plus className="size-4" />
@@ -146,7 +144,7 @@ function CreateOrganizationDialogForm({ onCreated }: { onCreated: () => void }) 
           <field.TextField label="Nom de la chorale" placeholder="Chorale Saint-Martin" autoFocus />
         )}
       />
-      {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
+      {serverError ? <p className="text-base text-destructive">{serverError}</p> : null}
       <form.AppForm>
         <form.SubmitButton label="Créer" pendingLabel="Création…" />
       </form.AppForm>

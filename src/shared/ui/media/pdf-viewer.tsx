@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
 import { Button } from '@/shared/ui/primitives/button'
@@ -18,6 +18,15 @@ export function PdfViewer({ url: latestUrl, media }: { url: string; media?: Medi
   const [numPages, setNumPages] = useState<number | null>(null)
   const [error, setError] = useState(false)
   const [width, setWidth] = useState(600)
+  // The page follows its box, e.g. when a phone is turned sideways to read.
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const fit = () => setWidth(Math.min(el.clientWidth, 800))
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -40,20 +49,18 @@ export function PdfViewer({ url: latestUrl, media }: { url: string; media?: Medi
   }, [])
 
   if (!Document || !Page) {
-    return <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">Chargement…</div>
+    return <div className="flex h-64 items-center justify-center text-base text-muted-foreground">Chargement…</div>
   }
 
   if (error) {
-    return <p className="text-sm text-destructive">Impossible d'afficher ce PDF</p>
+    return <p className="text-base text-destructive">Impossible d'afficher ce PDF</p>
   }
 
   return (
     <div className="flex min-h-0 flex-col gap-2">
       <div
         className="min-h-0 max-w-full overflow-auto rounded-md border bg-muted/30"
-        ref={(el) => {
-          if (el) setWidth(Math.min(el.clientWidth, 800))
-        }}
+        ref={measure}
       >
         <Document
           file={url}
@@ -62,13 +69,13 @@ export function PdfViewer({ url: latestUrl, media }: { url: string; media?: Medi
             if (media) trackScoreView(media, numPages)
           }}
           onLoadError={() => setError(true)}
-          loading={<div className="flex h-64 items-center justify-center text-sm text-muted-foreground">Chargement…</div>}
+          loading={<div className="flex h-64 items-center justify-center text-base text-muted-foreground">Chargement…</div>}
         >
           <Page pageNumber={pageNum} width={width} />
         </Document>
       </div>
       {numPages && numPages > 1 ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-sm">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-base">
           <span className="text-muted-foreground">
             Page {pageNum} / {numPages}
           </span>

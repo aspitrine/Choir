@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Download, Music } from 'lucide-react'
+import { IconTile, RowContent, rowClass } from '@/shared/ui/page'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/shared/ui/primitives/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/shared/ui/primitives/dialog'
 import { PdfViewer } from '@/shared/ui/media/pdf-viewer'
@@ -7,6 +9,7 @@ import { SharedBundles, publicFileUrl } from '@/features/sharing/ui/shared-bundl
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { publicQueries } from '@/features/sharing/ui/queries'
 import { getRouteApi } from '@tanstack/react-router'
+import { recordingsFirst } from '@/features/songs/domain/asset'
 import { track } from '@/shared/ui/lib/analytics'
 import { trackDownload, type MediaContext } from '@/shared/ui/media/media-analytics'
 
@@ -21,7 +24,7 @@ export function LinkNotFound() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle>Lien introuvable</CardTitle>
-          <CardDescription>Ce lien a expiré ou a été révoqué.</CardDescription>
+          <CardDescription>Ce lien n'est plus actif. Demandez-en un nouveau à la personne qui vous l'a envoyé.</CardDescription>
         </CardHeader>
       </Card>
     </div>
@@ -54,39 +57,42 @@ export function PublicPlaylistPage() {
   })
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-8">
+    <div className="mx-auto max-w-3xl space-y-8 px-4 py-6 sm:px-8 sm:py-10">
       <header>
-        <h1 className="text-xl font-bold">{data.playlist.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight break-words">{data.playlist.name}</h1>
         {data.playlist.description ? (
-          <p className="text-sm text-muted-foreground">{data.playlist.description}</p>
+          <p className="text-muted-foreground">{data.playlist.description}</p>
         ) : null}
       </header>
 
-      <div className="divide-y rounded-md border">
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">Chant par chant</h2>
+        <p className="text-muted-foreground">Appuyez sur un chant pour l'écouter ou lire sa partition.</p>
+        <div className="divide-y overflow-hidden rounded-xl border bg-card">
         {data.items.map((item, i) => (
           <button
             // A song can be in the playlist twice (encore).
             key={`${item.song.id}-${i}`}
-            className="flex w-full flex-col px-4 py-3 text-left text-sm hover:bg-accent"
+            className={rowClass}
             onClick={() => open(item)}
           >
-            <span className="font-medium">{item.song.title}</span>
-            {item.song.composer || item.song.key || item.song.tempo ? (
-              <span className="text-xs text-muted-foreground">
-                {[item.song.composer, item.song.key, item.song.tempo].filter(Boolean).join(' · ')}
-              </span>
-            ) : null}
+            <RowContent
+              lead={<IconTile icon={Music} />}
+              title={item.song.title}
+              detail={[item.song.composer, item.song.key, item.song.tempo].filter(Boolean).join(' · ')}
+            />
           </button>
         ))}
         {data.items.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">Cette playlist est vide</p>
+          <p className="px-4 py-3 text-muted-foreground">Cette playlist est vide</p>
         ) : null}
-      </div>
+        </div>
+      </section>
 
       <SharedBundles token={token} items={data.items} />
 
       <Dialog open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="flex flex-col overflow-hidden sm:max-w-2xl">
           {selected ? (
             <>
               <DialogHeader>
@@ -97,17 +103,17 @@ export function PublicPlaylistPage() {
               </DialogHeader>
 
               {selected.song.key || selected.song.tempo ? (
-                <div className="flex gap-4 text-sm text-muted-foreground">
+                <div className="flex gap-4 text-muted-foreground">
                   {selected.song.key ? <span>Tonalité : {selected.song.key}</span> : null}
                   {selected.song.tempo ? <span>Tempo : {selected.song.tempo}</span> : null}
                 </div>
               ) : null}
 
-              <div className="max-h-[70vh] space-y-4 overflow-y-auto">
-                {selected.assets.map((a: PlaylistAsset) => (
+              <div className="min-h-0 space-y-6 overflow-y-auto">
+                {recordingsFirst(selected.assets).map((a: PlaylistAsset) => (
                   <div key={a.id} className="space-y-1">
-                    <p className="text-sm font-medium">
-                      {a.kind === 'score' ? 'Partition' : 'Audio'}
+                    <p className="text-lg font-medium">
+                      {a.kind === 'score' ? 'Partition' : 'Enregistrement'}
                       {a.label ? ` — ${a.label}` : ''}
                     </p>
                     {a.kind === 'score' ? (
@@ -126,15 +132,16 @@ export function PublicPlaylistPage() {
                       href={a.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-block text-xs text-muted-foreground hover:underline"
+                      className="inline-flex min-h-11 items-center gap-2 font-medium text-primary underline"
                       onClick={() => trackDownload(a.kind, mediaOf(selected, a))}
                     >
+                      <Download className="size-5" aria-hidden />
                       Télécharger
                     </a>
                   </div>
                 ))}
                 {selected.assets.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Aucun fichier disponible</p>
+                  <p className="text-muted-foreground">Aucun fichier disponible</p>
                 ) : null}
               </div>
             </>

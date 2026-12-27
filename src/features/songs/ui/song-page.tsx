@@ -1,12 +1,9 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { BookOpen, FileMusic, Headphones, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { Button } from '@/shared/ui/primitives/button'
-import { Badge } from '@/shared/ui/primitives/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/primitives/card'
-import { Checkbox } from '@/shared/ui/primitives/checkbox'
 import { Input } from '@/shared/ui/primitives/input'
 import { Label } from '@/shared/ui/primitives/label'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/primitives/table'
 import {
   Dialog,
   DialogContent,
@@ -26,6 +23,10 @@ import { EditSongForm } from '@/features/songs/ui/edit-song-form'
 import { PdfViewer } from '@/shared/ui/media/pdf-viewer'
 import { AudioPlayer } from '@/shared/ui/media/audio-player'
 import { assetFileUrl, saveAssetWaveform } from '@/features/songs/ui/asset-audio'
+import { BackLink, EmptyState, IconTile, Page, PageHeader, Section } from '@/shared/ui/page'
+import { ManageMenu } from '@/shared/ui/manage-menu'
+import { count } from '@/shared/ui/lib/count'
+import { AudienceField, audienceGroupIds, audienceOf, isAudienceComplete } from '@/features/groups/ui/audience-field'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
 import { PLAYABLE_AUDIO_MIME_TYPES, SCORE_MIME_TYPES, guessAssetKind } from '@/features/songs/domain/song'
 import { getRouteApi } from '@tanstack/react-router'
@@ -68,111 +69,92 @@ export function SongDetailPage() {
   const [uploadOpen, setUploadOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
 
-  return (
-    <div className="w-full space-y-6 p-8">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">{song.title}</h1>
-          {song.composer || song.arranger ? (
-            <p className="text-sm text-muted-foreground">
-              {[song.composer, song.arranger].filter(Boolean).join(' · ')}
-            </p>
-          ) : null}
-          {song.key || song.tempo ? (
-            <p className="flex gap-4 text-sm text-muted-foreground">
-              {song.key ? <span>Tonalité : {song.key}</span> : null}
-              {song.tempo ? <span>Tempo : {song.tempo}</span> : null}
-            </p>
-          ) : null}
-        </div>
-        {isManager ? (
-          <div className="flex gap-2">
-            <Dialog open={editOpen} onOpenChange={setEditOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline">Modifier</Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Modifier le chant</DialogTitle>
-                </DialogHeader>
-                <EditSongForm song={song} onSaved={() => setEditOpen(false)} />
-              </DialogContent>
-            </Dialog>
-            <Button
-              variant="destructive"
-              onClick={async () => {
-                const ok = await confirm({
-                  title: 'Supprimer ce chant',
-                  description: `"${song.title}" et tous ses fichiers seront supprimés définitivement.`,
-                  confirmLabel: 'Supprimer',
-                })
-                if (!ok) return
-                deleteSong.mutate()
-              }}
-            >
-              Supprimer
-            </Button>
-          </div>
-        ) : null}
-      </header>
+  const details = [
+    [song.composer, song.arranger ? `arr. ${song.arranger}` : null].filter(Boolean).join(' · '),
+    [song.key ? `Tonalité : ${song.key}` : null, song.tempo ? `Tempo : ${song.tempo}` : null].filter(Boolean).join(' · '),
+  ].filter(Boolean)
 
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle>Partitions et audio</CardTitle>
-              <CardDescription>{assets.length} fichier(s)</CardDescription>
-            </div>
-            {isManager ? (
-              <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
-                <DialogTrigger asChild>
-                  <Button>Ajouter un fichier</Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Ajouter un fichier</DialogTitle>
-                    <DialogDescription>Partition (PDF) ou audio</DialogDescription>
-                  </DialogHeader>
-                  <UploadForm songId={song.id} allGroups={allGroups} onUploaded={() => setUploadOpen(false)} />
-                </DialogContent>
-              </Dialog>
-            ) : null}
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Type</TableHead>
-                <TableHead>Label</TableHead>
-                <TableHead>Groupes</TableHead>
-                <TableHead className="w-0" />
-                {isManager ? <TableHead className="w-0" /> : null}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {assets.map((a) => (
-                <AssetRow
-                  key={a.id}
-                  asset={a as AssetWithGroups}
-                  songId={song.id}
-                  songTitle={song.title}
-                  allGroups={allGroups}
-                  isManager={isManager}
-                />
-              ))}
-              {assets.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={isManager ? 5 : 4} className="text-center text-muted-foreground">
-                    Aucun fichier pour l'instant
-                  </TableCell>
-                </TableRow>
-              ) : null}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
+  const uploadDialog = isManager ? (
+    <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+      <DialogTrigger asChild>
+        <Button>
+          <Plus aria-hidden />
+          Ajouter un fichier
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Ajouter un fichier</DialogTitle>
+          <DialogDescription>Une partition (PDF) ou un enregistrement (MP3…)</DialogDescription>
+        </DialogHeader>
+        <UploadForm songId={song.id} allGroups={allGroups} onUploaded={() => setUploadOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  ) : null
+
+  return (
+    <Page>
+      <PageHeader
+        back={<BackLink to="/songs">Tous les chants</BackLink>}
+        title={song.title}
+        description={details.length > 0 ? details.map((d) => <p key={d}>{d}</p>) : null}
+        action={
+          isManager ? (
+            <ManageMenu
+              name={song.title}
+              actions={[
+                { label: 'Modifier le chant', icon: Pencil, onSelect: () => setEditOpen(true) },
+                {
+                  label: 'Supprimer le chant',
+                  icon: Trash2,
+                  destructive: true,
+                  onSelect: async () => {
+                    const ok = await confirm({
+                      title: 'Supprimer ce chant ?',
+                      description: `« ${song.title} » et tous ses fichiers seront supprimés définitivement.`,
+                      confirmLabel: 'Supprimer',
+                    })
+                    if (!ok) return
+                    deleteSong.mutate()
+                  },
+                },
+              ]}
+            />
+          ) : null
+        }
+      />
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier le chant</DialogTitle>
+          </DialogHeader>
+          <EditSongForm song={song} onSaved={() => setEditOpen(false)} />
+        </DialogContent>
+      </Dialog>
+
+      {assets.length === 0 ? (
+        <EmptyState icon={FileMusic} title="Aucun fichier pour l'instant" action={uploadDialog}>
+          {isManager
+            ? 'Ajoutez la partition en PDF, ou un enregistrement pour répéter.'
+            : 'La partition et les enregistrements apparaîtront ici.'}
+        </EmptyState>
+      ) : (
+        <Section title="Partitions et enregistrements" description={count(assets.length, 'fichier')} action={uploadDialog}>
+          <ul aria-label="Fichiers" className="divide-y border-t">
+            {assets.map((a) => (
+              <AssetRow
+                key={a.id}
+                asset={a as AssetWithGroups}
+                songId={song.id}
+                songTitle={song.title}
+                allGroups={allGroups}
+                isManager={isManager}
+              />
+            ))}
+          </ul>
+        </Section>
+      )}
+    </Page>
   )
 }
 
@@ -191,133 +173,139 @@ function AssetRow({
 }) {
   const confirm = useConfirm()
   const media = { source: 'song_page', songId, songTitle, assetId: asset.id, assetLabel: asset.label }
-  const [open, setOpen] = useState(false)
-  const [previewOpen, setPreviewOpen] = useState(false)
-  const [selected, setSelected] = useState(new Set(asset.groups.map((g) => g.id)))
-  // Asset changes show on this song and through playlists' song dialogs.
-  const invalidates = [songKeys.detail(songId)]
-  const setGroups = useMutation({
-    mutationFn: (groupIds: Array<string>) => setAssetGroupsFn({ data: { assetId: asset.id, groupIds } }),
-    meta: { errorMessage: 'Enregistrement impossible', invalidates },
-    onSuccess: () => setOpen(false),
-  })
+  const [groupsOpen, setGroupsOpen] = useState(false)
   const deleteAsset = useMutation({
     mutationFn: () => deleteAssetFn({ data: { assetId: asset.id } }),
-    meta: { errorMessage: 'Suppression impossible', invalidates },
+    meta: { errorMessage: 'Suppression impossible', invalidates: [songKeys.detail(songId)] },
   })
+  const kind = asset.kind === 'score' ? 'Partition' : 'Enregistrement'
+  const title = asset.label || kind
+  const audience = asset.groups.length === 0 ? 'Pour tout le monde' : `Pour ${asset.groups.map((g) => g.name).join(', ')}`
 
   return (
-    <TableRow>
-      <TableCell>{asset.kind === 'score' ? 'Partition' : 'Audio'}</TableCell>
-      <TableCell className="text-muted-foreground">
-        {asset.label}
-        {asset.status !== 'ready' ? <span className="ml-2 text-xs">({asset.status})</span> : null}
-      </TableCell>
-      <TableCell>
-        <div className="flex flex-wrap gap-1">
-          {asset.groups.length === 0 ? (
-            <span className="text-xs text-muted-foreground">Tout le monde</span>
-          ) : (
-            asset.groups.map((g) => (
-              <Badge key={g.id} variant="secondary">
-                {g.name}
-              </Badge>
-            ))
-          )}
+    <li className="space-y-3 py-4 last:pb-0">
+      <div className="flex items-center gap-3 sm:gap-4">
+        <IconTile icon={asset.kind === 'score' ? FileMusic : Headphones} />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg leading-snug font-medium break-words">{title}</h3>
+          <p className="text-muted-foreground">
+            {asset.label ? `${kind} · ` : ''}
+            {audience}
+          </p>
         </div>
         {isManager ? (
-          <Dialog
-            open={open}
-            onOpenChange={(next) => {
-              // Start from the stored groups, not from a previous unsaved selection.
-              if (next) setSelected(new Set(asset.groups.map((g) => g.id)))
-              setOpen(next)
-            }}
-          >
-            <DialogTrigger asChild>
-              <button className="mt-1 text-xs text-muted-foreground hover:underline">Modifier</button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Groupes du fichier</DialogTitle>
-              </DialogHeader>
-              <p className="text-sm text-muted-foreground">
-                Aucun groupe coché = visible par tout le monde via un lien de partage.
-              </p>
-              <div className="flex flex-wrap gap-3">
-                {allGroups.map((grp) => (
-                  <label key={grp.id} className="flex items-center gap-1.5 text-sm">
-                    <Checkbox
-                      checked={selected.has(grp.id)}
-                      onCheckedChange={(checked) => {
-                        const next = new Set(selected)
-                        if (checked === true) next.add(grp.id)
-                        else next.delete(grp.id)
-                        setSelected(next)
-                      }}
-                    />
-                    {grp.name}
-                  </label>
-                ))}
-                {allGroups.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Aucun groupe créé pour l'instant</p>
-                ) : null}
-              </div>
-              <Button disabled={setGroups.isPending} onClick={() => setGroups.mutate([...selected])}>
-                {setGroups.isPending ? 'Enregistrement…' : 'Enregistrer'}
-              </Button>
-            </DialogContent>
-          </Dialog>
+          <ManageMenu
+            name={title}
+            actions={[
+              { label: 'Choisir pour qui', icon: Users, onSelect: () => setGroupsOpen(true) },
+              {
+                label: 'Supprimer le fichier',
+                icon: Trash2,
+                destructive: true,
+                onSelect: async () => {
+                  const ok = await confirm({
+                    title: 'Supprimer ce fichier ?',
+                    description: `« ${title} » sera supprimé définitivement.`,
+                    confirmLabel: 'Supprimer',
+                  })
+                  if (!ok) return
+                  deleteAsset.mutate()
+                },
+              },
+            ]}
+          />
         ) : null}
-      </TableCell>
-      <TableCell>
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+      </div>
+
+      {!asset.url ? (
+        <p className="text-muted-foreground">Ce fichier n'est pas encore disponible.</p>
+      ) : asset.kind === 'score' ? (
+        <Dialog>
           <DialogTrigger asChild>
-            <Button variant="outline" size="sm" disabled={!asset.url}>
-              Aperçu
+            <Button variant="outline">
+              <BookOpen aria-hidden />
+              Lire la partition
             </Button>
           </DialogTrigger>
           <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-2xl">
-            <DialogHeader className="shrink-0 pr-8">
-              <DialogTitle>{asset.label || (asset.kind === 'score' ? 'Partition' : 'Audio')}</DialogTitle>
+            <DialogHeader className="shrink-0">
+              <DialogTitle>{title}</DialogTitle>
             </DialogHeader>
-            {asset.url ? (
-              asset.kind === 'score' ? (
-                <PdfViewer url={asset.url} media={media} />
-              ) : (
-                <AudioPlayer
-                  src={assetFileUrl(asset.id)}
-                  downloadUrl={asset.url}
-                  mimeType={asset.mimeType}
-                  peaks={asset.peaks}
-                  durationMs={asset.durationMs}
-                  media={media}
-                  saveWaveform={saveAssetWaveform(asset.id)}
-                />
-              )
-            ) : null}
+            <PdfViewer url={asset.url} media={media} />
           </DialogContent>
         </Dialog>
-      </TableCell>
-      {isManager ? (
-        <TableCell>
-          <button
-            className="text-xs text-destructive hover:underline"
-            onClick={async () => {
-              const ok = await confirm({
-                title: 'Supprimer ce fichier',
-                description: 'Le fichier sera supprimé définitivement.',
-                confirmLabel: 'Supprimer',
-              })
-              if (!ok) return
-              deleteAsset.mutate()
-            }}
-          >
-            Supprimer
-          </button>
-        </TableCell>
-      ) : null}
-    </TableRow>
+      ) : (
+        <AudioPlayer
+          src={assetFileUrl(asset.id)}
+          downloadUrl={asset.url}
+          mimeType={asset.mimeType}
+          peaks={asset.peaks}
+          durationMs={asset.durationMs}
+          media={media}
+          saveWaveform={saveAssetWaveform(asset.id)}
+        />
+      )}
+
+      <Dialog open={groupsOpen} onOpenChange={setGroupsOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Pour qui est ce fichier ?</DialogTitle>
+            <DialogDescription>{title}</DialogDescription>
+          </DialogHeader>
+          {/* Mounted on open: always starts from the stored groups. */}
+          <AssetGroupsForm asset={asset} songId={songId} allGroups={allGroups} onSaved={() => setGroupsOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </li>
+  )
+}
+
+const FILE_EVERYONE_HINT = 'Le fichier apparaît dans tous les liens de partage.'
+const FILE_LIMITED_HINT = 'Il apparaît dans les liens de ces groupes, et dans ceux qui partagent tout.'
+
+function AssetGroupsForm({
+  asset,
+  songId,
+  allGroups,
+  onSaved,
+}: {
+  asset: AssetWithGroups
+  songId: string
+  allGroups: Array<{ id: string; name: string }>
+  onSaved: () => void
+}) {
+  const [audience, setAudience] = useState(() => audienceOf(asset.groups))
+  const setGroups = useMutation({
+    mutationFn: (groupIds: Array<string>) => setAssetGroupsFn({ data: { assetId: asset.id, groupIds } }),
+    meta: { errorMessage: 'Enregistrement impossible', invalidates: [songKeys.detail(songId)] },
+    onSuccess: onSaved,
+  })
+
+  if (allGroups.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        Ce fichier est pour tout le monde. Pour le réserver à un pupitre, créez d'abord un groupe dans la rubrique
+        « Groupes ».
+      </p>
+    )
+  }
+  return (
+    <div className="space-y-4">
+      <AudienceField
+        allGroups={allGroups}
+        value={audience}
+        onChange={setAudience}
+        everyoneHint={FILE_EVERYONE_HINT}
+        limitedHint={FILE_LIMITED_HINT}
+      />
+      <Button
+        className="w-full"
+        disabled={setGroups.isPending || !isAudienceComplete(audience)}
+        onClick={() => setGroups.mutate(audienceGroupIds(audience))}
+      >
+        {setGroups.isPending ? 'Enregistrement…' : 'Enregistrer'}
+      </Button>
+    </div>
   )
 }
 
@@ -341,7 +329,7 @@ function UploadForm({
   const [file, setFile] = useState<File | null>(null)
   const [label, setLabel] = useState('')
   const [labelTouched, setLabelTouched] = useState(false)
-  const [groupIds, setGroupIds] = useState<Set<string>>(new Set())
+  const [audience, setAudience] = useState(audienceOf)
   const [error, setError] = useState<string | null>(null)
   const upload = useMutation({
     mutationFn: uploadAsset,
@@ -350,7 +338,7 @@ function UploadForm({
       setFile(null)
       setLabel('')
       setLabelTouched(false)
-      setGroupIds(new Set())
+      setAudience(audienceOf())
       onUploaded()
     },
     onError: () => setError("Échec de l'envoi"),
@@ -365,11 +353,11 @@ function UploadForm({
       return
     }
     setError(null)
-    upload.mutate({ songId, file, label: label || null, groupIds: [...groupIds] })
+    upload.mutate({ songId, file, label: label || null, groupIds: audienceGroupIds(audience) })
   }
 
   return (
-    <form className="space-y-3" onSubmit={handleSubmit}>
+    <form className="space-y-4" onSubmit={handleSubmit}>
       <div className="space-y-1">
         <Label htmlFor="file">Fichier</Label>
         <input
@@ -394,16 +382,16 @@ function UploadForm({
             setFile(picked)
             if (picked && !labelTouched) setLabel(filenameWithoutExtension(picked.name))
           }}
-          className="block w-full text-sm"
+          className="block w-full cursor-pointer rounded-lg border border-dashed border-input p-3 text-base file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border-0 file:bg-secondary file:px-4 file:font-medium file:text-secondary-foreground"
         />
         {kind ? (
-          <p className="text-xs text-muted-foreground">
-            Type détecté : {kind === 'score' ? 'Partition' : 'Audio'}
+          <p className="text-muted-foreground">
+            {kind === 'score' ? 'Partition choisie' : 'Enregistrement choisi'}
           </p>
         ) : null}
       </div>
       <div className="space-y-1">
-        <Label htmlFor="label">Label (optionnel)</Label>
+        <Label htmlFor="label">Nom affiché (facultatif)</Label>
         <Input
           id="label"
           value={label}
@@ -415,34 +403,17 @@ function UploadForm({
         />
       </div>
 
-      {allGroups.length > 0 ? (
-            <div className="space-y-1">
-              <p className="text-sm font-medium">Groupes (optionnel)</p>
-              <p className="text-xs text-muted-foreground">
-                Aucune sélection = visible par tout le monde via un lien de partage
-              </p>
-              <div className="flex flex-wrap gap-3">
-                {allGroups.map((grp) => (
-                  <label key={grp.id} className="flex items-center gap-1.5 text-sm">
-                    <Checkbox
-                      checked={groupIds.has(grp.id)}
-                      onCheckedChange={(checked) => {
-                        const next = new Set(groupIds)
-                        if (checked === true) next.add(grp.id)
-                        else next.delete(grp.id)
-                        setGroupIds(next)
-                      }}
-                    />
-                    {grp.name}
-                  </label>
-                ))}
-              </div>
-            </div>
-      ) : null}
+      <AudienceField
+        allGroups={allGroups}
+        value={audience}
+        onChange={setAudience}
+        everyoneHint={FILE_EVERYONE_HINT}
+        limitedHint={FILE_LIMITED_HINT}
+      />
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      <Button type="submit" className="w-full" disabled={upload.isPending || !file}>
-        {upload.isPending ? 'Envoi…' : 'Envoyer'}
+      {error ? <p className="text-destructive">{error}</p> : null}
+      <Button type="submit" className="w-full" disabled={upload.isPending || !file || !isAudienceComplete(audience)}>
+        {upload.isPending ? 'Envoi…' : 'Ajouter ce fichier'}
       </Button>
     </form>
   )

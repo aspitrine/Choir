@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Pause, Play } from 'lucide-react'
 import { Button } from '@/shared/ui/primitives/button'
 import { formatTime, playback, usePlayback, type Track } from './playback'
 import { Waveform } from './waveform'
@@ -66,14 +67,14 @@ export function AudioPlayer({
   if (current && state.error === 'unsupported') {
     return (
       <div className="space-y-1">
-        <p className="text-sm text-destructive">
+        <p className="text-destructive">
           Ce format audio n'est pas pris en charge par votre navigateur pour l'écoute.
         </p>
         <a
           href={downloadUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-xs text-muted-foreground hover:underline"
+          className="text-primary underline"
           onClick={() => trackDownload('audio', media)}
         >
           Télécharger le fichier
@@ -84,32 +85,33 @@ export function AudioPlayer({
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center gap-3">
-        <Button variant="outline" size="sm" className="w-20 shrink-0" onClick={() => playback.toggle(track)}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <Button className="min-w-34 shrink-0" onClick={() => playback.toggle(track)}>
+          {current && state.playing ? <Pause aria-hidden /> : <Play aria-hidden />}
           {current && state.playing ? 'Pause' : current && state.currentTime > 0 ? 'Reprendre' : 'Écouter'}
         </Button>
         <Waveform
-          className="min-w-0 flex-1"
+          className="order-last basis-full sm:order-none sm:min-w-0 sm:flex-1 sm:basis-0"
           peaks={peaks}
           currentTime={currentTime}
           duration={duration}
           // Tapping the waveform of another file starts it there.
           onSeek={(seconds) => (current ? playback.seek(seconds) : playback.play(track, seconds))}
         />
-        <span className="w-20 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+        <span className="min-w-20 shrink-0 text-right text-sm tabular-nums text-muted-foreground">
           {current ? `${formatTime(currentTime)} / ` : ''}
           {formatTime(duration)}
         </span>
       </div>
       {current && state.error === 'interrupted' ? (
-        <p className="text-xs text-destructive">
+        <p className="text-base text-destructive">
           Lecture interrompue (connexion perdue ?).{' '}
           <button className="underline" onClick={() => playback.resume()}>
             Reprendre
           </button>
         </p>
       ) : current && state.buffering ? (
-        <p className="text-xs text-muted-foreground">Chargement…</p>
+        <p className="text-base text-muted-foreground">Chargement…</p>
       ) : null}
     </div>
   )

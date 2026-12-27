@@ -66,7 +66,7 @@ export function Waveform({
       {bars.map((peak, i) => (
         <div
           key={i}
-          className={cn('min-w-px flex-1 rounded-full', (i + 0.5) / bars.length <= progress ? 'bg-foreground' : 'bg-muted-foreground/40')}
+          className={cn('min-w-px flex-1 rounded-full', (i + 0.5) / bars.length <= progress ? 'bg-primary' : 'bg-muted-foreground/40')}
           style={{ height: `${Math.max(peak, 0.04) * 100}%` }}
         />
       ))}

@@ -1,16 +1,19 @@
 import { CopyLinkButton } from '@/shared/ui/copy-link-button'
 import { buildInviteLink } from '@/features/members/domain/invitation'
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Pencil, UserMinus, UserPlus, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/shared/ui/primitives/button'
 import { Badge } from '@/shared/ui/primitives/badge'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/primitives/card'
-import { Checkbox } from '@/shared/ui/primitives/checkbox'
 import { Input } from '@/shared/ui/primitives/input'
 import { Label } from '@/shared/ui/primitives/label'
+import { Select } from '@/shared/ui/primitives/select'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/shared/ui/primitives/dialog'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/primitives/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/primitives/tabs'
+import { EmptyState, List, Page, PageHeader } from '@/shared/ui/page'
+import { SearchInput } from '@/shared/ui/list-controls'
+import { ManageMenu, type ManageAction } from '@/shared/ui/manage-menu'
 import { TablePager } from '@/shared/ui/table-pager'
 import { useConfirm } from '@/shared/ui/confirm-dialog'
 import {
@@ -22,13 +25,15 @@ import {
   updateMemberGroupsFn,
   removeMemberFn,
 } from '@/features/members/server/members.functions'
-import { memberKeys, memberQueries } from '@/features/members/ui/queries'
+import { FIRST_PAGE, memberKeys, memberQueries } from '@/features/members/ui/queries'
 import { groupQueries } from '@/features/groups/ui/queries'
+import { GroupCheckboxes } from '@/features/groups/ui/audience-field'
 import { isManagerRole, useRole } from '@/features/auth/ui/queries'
 import { useSearchPaging } from '@/shared/ui/hooks/use-search-paging'
 import { authClient, useSession } from '@/features/auth/ui/auth-client'
 import type { AssignableRole as InviteRole } from '@/features/auth/domain/roles'
-import type { Page } from '@/shared/domain/pagination'
+import { ROLE_DESCRIPTIONS, roleLabel } from '@/features/members/ui/role-labels'
+import type { Page as ResultPage } from '@/shared/domain/pagination'
 import { DeleteOrganizationCard } from '@/features/organizations/ui/delete-organization-card'
 import { RenameOrganizationCard } from '@/features/organizations/ui/rename-organization-card'
 
@@ -51,10 +56,6 @@ type InvitationRow = {
   groups: Array<{ id: string; name: string }>
 }
 
-function roleLabel(role: string) {
-  return role === 'member' ? 'Utilisateur' : 'Admin'
-}
-
 export function MembersPage() {
   const { data: allGroups } = useSuspenseQuery(groupQueries.options())
   const role = useRole()
@@ -62,61 +63,70 @@ export function MembersPage() {
   const { data: activeOrganization } = authClient.useActiveOrganization()
   const isManager = isManagerRole(role)
   const [inviteOpen, setInviteOpen] = useState(false)
+  const [tab, setTab] = useState('members')
+  // Same queries as the first page of each list.
+  const memberCount = useQuery(memberQueries.list(FIRST_PAGE)).data?.total ?? 0
+  const invitationCount = useQuery(memberQueries.invitations(FIRST_PAGE)).data?.total ?? 0
 
   return (
-    <div className="w-full space-y-6 p-8">
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Membres</h1>
-          <p className="text-sm text-muted-foreground">Qui a accès à cette chorale, et avec quels droits</p>
-        </div>
-        {isManager ? (
-          <Dialog
-            open={inviteOpen}
-            onOpenChange={setInviteOpen}
-          >
-            <DialogTrigger asChild>
-              <Button>Inviter quelqu'un</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Inviter quelqu'un</DialogTitle>
-                <DialogDescription>
-                  Génère un lien à partager vous-même (aucun email n'est envoyé)
-                </DialogDescription>
-              </DialogHeader>
-              {inviteOpen ? (
+    <Page>
+      <PageHeader
+        title="Membres"
+        description="Les personnes qui ont un compte dans cette chorale. Pour écouter et lire une playlist, un lien de partage suffit."
+        action={
+          isManager ? (
+            <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+              <DialogTrigger asChild>
+                <Button>
+                  <UserPlus aria-hidden />
+                  Inviter quelqu'un
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Inviter quelqu'un</DialogTitle>
+                  <DialogDescription>
+                    Vous obtiendrez un lien à envoyer vous-même : aucun e-mail ne part automatiquement.
+                  </DialogDescription>
+                </DialogHeader>
                 <InviteDialogForm
                   allGroups={allGroups}
                   orgName={activeOrganization?.name}
-                  onClose={() => setInviteOpen(false)}
+                  onClose={() => {
+                    setInviteOpen(false)
+                    setTab('invitations')
+                  }}
                 />
-              ) : null}
-            </DialogContent>
-          </Dialog>
+              </DialogContent>
+            </Dialog>
+          ) : null
+        }
+      />
+
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="members">Membres ({memberCount})</TabsTrigger>
+          <TabsTrigger value="invitations">Invitations ({invitationCount})</TabsTrigger>
+          {isManager ? <TabsTrigger value="settings">Réglages</TabsTrigger> : null}
+        </TabsList>
+        <TabsContent value="members">
+          <ActiveMembers allGroups={allGroups} isManager={isManager} currentUserId={session?.user.id} />
+        </TabsContent>
+        <TabsContent value="invitations">
+          <PendingInvitations allGroups={allGroups} isManager={isManager} orgName={activeOrganization?.name} />
+        </TabsContent>
+        {isManager ? (
+          <TabsContent value="settings" className="space-y-6">
+            <RenameOrganizationCard />
+            {role === 'owner' ? <DeleteOrganizationCard /> : null}
+          </TabsContent>
         ) : null}
-      </header>
-
-      <MembersActiveCard
-        allGroups={allGroups}
-        isManager={isManager}
-        currentUserId={session?.user.id}
-      />
-
-      <PendingInvitationsCard
-        allGroups={allGroups}
-        isManager={isManager}
-        orgName={activeOrganization?.name}
-      />
-
-      {isManager ? <RenameOrganizationCard /> : null}
-
-      {role === 'owner' ? <DeleteOrganizationCard /> : null}
-    </div>
+      </Tabs>
+    </Page>
   )
 }
 
-function MembersActiveCard({
+function ActiveMembers({
   allGroups,
   isManager,
   currentUserId,
@@ -133,58 +143,36 @@ function MembersActiveCard({
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize))
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Membres actifs</CardTitle>
-        <CardDescription>{result.total} membre(s)</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Input
-          value={searchInput}
-          placeholder="Rechercher un nom ou email…"
-          onChange={(e) => setSearchInput(e.target.value)}
-        />
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nom</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Rôle</TableHead>
-              <TableHead>Groupes</TableHead>
-              {isManager ? <TableHead className="w-0" /> : null}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {result.rows.map((row) => (
-              <MemberRow
-                key={row.member.id}
-                row={row}
-                allGroups={allGroups}
-                isManager={isManager}
-                isSelf={row.user.id === currentUserId}
-              />
-            ))}
-            {result.rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={isManager ? 5 : 4} className="text-center text-muted-foreground">
-                  Aucun résultat
-                </TableCell>
-              </TableRow>
-            ) : null}
-          </TableBody>
-        </Table>
-        <TablePager
-          page={page}
-          totalPages={totalPages}
-          onPrev={() => setPage((p) => p - 1)}
-          onNext={() => setPage((p) => p + 1)}
-        />
-      </CardContent>
-    </Card>
+    <div className="space-y-4">
+      <SearchInput value={searchInput} placeholder="Rechercher un nom ou e-mail…" onChange={setSearchInput} />
+      {result.rows.length === 0 ? (
+        <EmptyState icon={Users} title="Aucun membre trouvé">
+          Vérifiez l'orthographe du nom ou de l'e-mail.
+        </EmptyState>
+      ) : (
+        <List label="Membres">
+          {result.rows.map((row) => (
+            <MemberRow
+              key={row.member.id}
+              row={row}
+              allGroups={allGroups}
+              isManager={isManager}
+              isSelf={row.user.id === currentUserId}
+            />
+          ))}
+        </List>
+      )}
+      <TablePager
+        page={page}
+        totalPages={totalPages}
+        onPrev={() => setPage((p) => p - 1)}
+        onNext={() => setPage((p) => p + 1)}
+      />
+    </div>
   )
 }
 
-function PendingInvitationsCard({
+function PendingInvitations({
   allGroups,
   isManager,
   orgName,
@@ -195,94 +183,136 @@ function PendingInvitationsCard({
 }) {
   const confirm = useConfirm()
   const { searchInput, setSearchInput, params, setPage } = useSearchPaging()
-  const result: Page<InvitationRow> = useQuery(memberQueries.invitations(params)).data ?? EMPTY_PAGE
+  const result: ResultPage<InvitationRow> = useQuery(memberQueries.invitations(params)).data ?? EMPTY_PAGE
   const page = params.page
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
   const revokeInvite = useMutation({
     mutationFn: (invitationId: string) => revokeInviteFn({ data: { invitationId } }),
-    meta: { errorMessage: 'Révocation impossible', invalidates: [memberKeys.all] },
+    meta: { errorMessage: 'Annulation impossible', invalidates: [memberKeys.all] },
   })
 
   const totalPages = Math.max(1, Math.ceil(result.total / result.pageSize))
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Invitations en attente</CardTitle>
-        <CardDescription>{result.total} invitation(s)</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <Input
-          value={searchInput}
-          placeholder="Rechercher un nom ou email…"
-          onChange={(e) => setSearchInput(e.target.value)}
+    <div className="space-y-4">
+      {result.total > 0 || params.q ? (
+        <SearchInput value={searchInput} placeholder="Rechercher un nom ou e-mail…" onChange={setSearchInput} />
+      ) : null}
+      {result.rows.length === 0 ? (
+        <EmptyState icon={UserPlus} title={params.q ? 'Aucune invitation trouvée' : 'Aucune invitation en attente'}>
+          {params.q ? null : "Les personnes invitées apparaissent ici jusqu'à ce qu'elles acceptent."}
+        </EmptyState>
+      ) : (
+        <List label="Invitations">
+          {result.rows.map(({ invitation, groups }) => (
+            <InvitationItem
+              key={invitation.id}
+              invitation={invitation}
+              groups={groups}
+              allGroups={allGroups}
+              isManager={isManager}
+              url={buildInviteLink(origin, invitation.id, invitation.secret, invitation.email, orgName)}
+              onRevoke={async () => {
+                const ok = await confirm({
+                  title: 'Annuler cette invitation ?',
+                  description: `Le lien envoyé à « ${invitation.email} » ne fonctionnera plus.`,
+                  confirmLabel: "Annuler l'invitation",
+                  cancelLabel: 'Garder',
+                })
+                if (!ok) return
+                revokeInvite.mutate(invitation.id)
+              }}
+            />
+          ))}
+        </List>
+      )}
+      <TablePager
+        page={page}
+        totalPages={totalPages}
+        onPrev={() => setPage((p) => p - 1)}
+        onNext={() => setPage((p) => p + 1)}
+      />
+    </div>
+  )
+}
+
+function InvitationItem({
+  invitation,
+  groups,
+  allGroups,
+  isManager,
+  url,
+  onRevoke,
+}: InvitationRow & {
+  allGroups: Array<{ id: string; name: string }>
+  isManager: boolean
+  url: string
+  onRevoke: () => void
+}) {
+  const [editOpen, setEditOpen] = useState(false)
+  const name = [invitation.firstName, invitation.lastName].filter(Boolean).join(' ')
+  return (
+    <PersonRow name={name || invitation.email} email={name ? invitation.email : null} role={invitation.role} groups={groups}>
+      <CopyLinkButton url={url} />
+      {isManager ? (
+        <ManageMenu
+          name={name || invitation.email}
+          actions={[
+            { label: 'Modifier', icon: Pencil, onSelect: () => setEditOpen(true) },
+            { label: "Annuler l'invitation", icon: UserMinus, destructive: true, onSelect: onRevoke },
+          ]}
         />
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nom</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Rôle</TableHead>
-              <TableHead>Groupes</TableHead>
-              <TableHead className="w-0" />
-              {isManager ? <TableHead className="w-0" /> : null}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {result.rows.map(({ invitation, groups }) => (
-              <TableRow key={invitation.id}>
-                <TableCell>
-                  {[invitation.firstName, invitation.lastName].filter(Boolean).join(' ') || '—'}
-                </TableCell>
-                <TableCell className="text-muted-foreground">{invitation.email}</TableCell>
-                <TableCell>{roleLabel(invitation.role)}</TableCell>
-                <TableCell>
-                  <GroupBadges groups={groups} emptyLabel="Tous les groupes" />
-                </TableCell>
-                <TableCell>
-                  <CopyLinkButton url={buildInviteLink(origin, invitation.id, invitation.secret, invitation.email, orgName)} />
-                </TableCell>
-                {isManager ? (
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <EditInviteDialog invitation={invitation} groups={groups} allGroups={allGroups} />
-                      <button
-                        className="text-xs text-destructive hover:underline"
-                        onClick={async () => {
-                          const ok = await confirm({
-                            title: 'Révoquer cette invitation',
-                            description: `Le lien envoyé à "${invitation.email}" cessera de fonctionner.`,
-                            confirmLabel: 'Révoquer',
-                          })
-                          if (!ok) return
-                          revokeInvite.mutate(invitation.id)
-                        }}
-                      >
-                        Révoquer
-                      </button>
-                    </div>
-                  </TableCell>
-                ) : null}
-              </TableRow>
-            ))}
-            {result.rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={isManager ? 6 : 5} className="text-center text-muted-foreground">
-                  Aucune invitation en attente
-                </TableCell>
-              </TableRow>
-            ) : null}
-          </TableBody>
-        </Table>
-        <TablePager
-          page={page}
-          totalPages={totalPages}
-          onPrev={() => setPage((p) => p - 1)}
-          onNext={() => setPage((p) => p + 1)}
-        />
-      </CardContent>
-    </Card>
+      ) : null}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier l'invitation</DialogTitle>
+            <DialogDescription>Le lien reste le même, sauf si l'e-mail change.</DialogDescription>
+          </DialogHeader>
+          <EditInviteForm invitation={invitation} groups={groups} allGroups={allGroups} onSaved={() => setEditOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </PersonRow>
+  )
+}
+
+/** One person per line: who, how to reach them, what they may do; actions wrap below on phones. */
+function PersonRow({
+  name,
+  email,
+  role,
+  groups,
+  children,
+}: {
+  name: string
+  email: string | null
+  role: string
+  groups: Array<{ id: string; name: string }>
+  children: ReactNode
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+      <span
+        aria-hidden
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary font-semibold text-secondary-foreground uppercase"
+      >
+        {name.slice(0, 1)}
+      </span>
+      <div className="min-w-0 flex-1 basis-52">
+        <p className="text-lg leading-snug font-medium break-words">{name}</p>
+        {email ? <p className="break-words text-muted-foreground">{email}</p> : null}
+        <div className="mt-1 flex flex-wrap gap-1">
+          <Badge variant="outline">{roleLabel(role)}</Badge>
+          {groups.map((g) => (
+            <Badge key={g.id} variant="secondary">
+              {g.name}
+            </Badge>
+          ))}
+        </div>
+      </div>
+      {children}
+    </li>
   )
 }
 
@@ -304,52 +334,38 @@ function MemberRow({
     meta: { errorMessage: 'Retrait impossible', invalidates: [memberKeys.all] },
   })
 
+  const actions: Array<ManageAction> = [{ label: 'Modifier', icon: Pencil, onSelect: () => setEditOpen(true) }]
+  if (row.member.role !== 'owner') {
+    actions.push({
+      label: 'Retirer de la chorale',
+      icon: UserMinus,
+      destructive: true,
+      onSelect: async () => {
+        const ok = await confirm({
+          title: 'Retirer ce membre ?',
+          description: `« ${row.user.name} » n'aura plus accès à cette chorale.`,
+          confirmLabel: 'Retirer',
+        })
+        if (!ok) return
+        removeMember.mutate()
+      },
+    })
+  }
+
   return (
-    <TableRow>
-      <TableCell className="font-medium">{row.user.name}</TableCell>
-      <TableCell className="text-muted-foreground">{row.user.email}</TableCell>
-      <TableCell>{roleLabel(row.member.role)}</TableCell>
-      <TableCell>
-        <GroupBadges groups={row.groups} emptyLabel="Tout le monde" />
-      </TableCell>
-      {isManager ? (
-        <TableCell>
-          <div className="flex items-center gap-3">
-            <Dialog open={editOpen} onOpenChange={setEditOpen}>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="sm">
-                  Modifier
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Modifier {row.user.name}</DialogTitle>
-                  <DialogDescription>{row.user.email}</DialogDescription>
-                </DialogHeader>
-                {/* Mounted on open: always starts from the current role and groups. */}
-                <EditMemberForm row={row} allGroups={allGroups} isSelf={isSelf} onSaved={() => setEditOpen(false)} />
-              </DialogContent>
-            </Dialog>
-            {row.member.role !== 'owner' ? (
-              <button
-                className="text-xs text-destructive hover:underline"
-                onClick={async () => {
-                  const ok = await confirm({
-                    title: 'Retirer ce membre',
-                    description: `"${row.user.name}" perdra l'accès à cette chorale.`,
-                    confirmLabel: 'Retirer',
-                  })
-                  if (!ok) return
-                  removeMember.mutate()
-                }}
-              >
-                Retirer
-              </button>
-            ) : null}
-          </div>
-        </TableCell>
-      ) : null}
-    </TableRow>
+    <PersonRow name={row.user.name} email={row.user.email} role={row.member.role} groups={row.groups}>
+      {isManager ? <ManageMenu name={row.user.name} actions={actions} /> : null}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Modifier {row.user.name}</DialogTitle>
+            <DialogDescription>{row.user.email}</DialogDescription>
+          </DialogHeader>
+          {/* Mounted on open: always starts from the current role and groups. */}
+          <EditMemberForm row={row} allGroups={allGroups} isSelf={isSelf} onSaved={() => setEditOpen(false)} />
+        </DialogContent>
+      </Dialog>
+    </PersonRow>
   )
 }
 
@@ -403,7 +419,7 @@ function EditMemberForm({
       <div className="space-y-1">
         <Label htmlFor="member-email">Email</Label>
         <Input id="member-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-base text-muted-foreground">
           C'est l'identifiant de connexion du compte. Il ne peut pas être changé ici si la personne fait partie d'autres
           chorales.
         </p>
@@ -413,46 +429,18 @@ function EditMemberForm({
         {canChangeRole ? (
           <RoleSelect id="member-role" value={role as InviteRole} onChange={setRole} />
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-base text-muted-foreground">
             {roleLabel(row.member.role)} —{' '}
             {isSelf ? 'vous ne pouvez pas modifier votre propre rôle' : 'le rôle du propriétaire ne change pas'}
           </p>
         )}
       </div>
-      <GroupCheckboxes allGroups={allGroups} selected={groupIds} onChange={setGroupIds} />
-      {save.isError ? <p className="text-sm text-destructive">{save.error.message || 'Enregistrement impossible'}</p> : null}
+      <GroupsField allGroups={allGroups} selected={groupIds} onChange={setGroupIds} />
+      {save.isError ? <p className="text-base text-destructive">{save.error.message || 'Enregistrement impossible'}</p> : null}
       <Button type="submit" className="w-full" disabled={save.isPending}>
         {save.isPending ? 'Enregistrement…' : 'Enregistrer'}
       </Button>
     </form>
-  )
-}
-
-function EditInviteDialog({
-  invitation,
-  groups,
-  allGroups,
-}: {
-  invitation: InvitationRow['invitation']
-  groups: Array<{ id: string; name: string }>
-  allGroups: Array<{ id: string; name: string }>
-}) {
-  const [open, setOpen] = useState(false)
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          Modifier
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Modifier l'invitation</DialogTitle>
-          <DialogDescription>Le lien reste le même, sauf si l'email change</DialogDescription>
-        </DialogHeader>
-        <EditInviteForm invitation={invitation} groups={groups} allGroups={allGroups} onSaved={() => setOpen(false)} />
-      </DialogContent>
-    </Dialog>
   )
 }
 
@@ -513,15 +501,15 @@ function EditInviteForm({
         <Label htmlFor="edit-invite-email">Email</Label>
         <Input id="edit-invite-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         {email.trim().toLowerCase() !== invitation.email.toLowerCase() ? (
-          <p className="text-xs text-muted-foreground">L'ancien lien ne fonctionnera plus : un nouveau lien sera créé.</p>
+          <p className="text-base text-muted-foreground">L'ancien lien ne fonctionnera plus : un nouveau lien sera créé.</p>
         ) : null}
       </div>
       <div className="space-y-1">
         <Label htmlFor="edit-invite-role">Rôle</Label>
         <RoleSelect id="edit-invite-role" value={role} onChange={setRole} />
       </div>
-      <GroupCheckboxes allGroups={allGroups} selected={groupIds} onChange={setGroupIds} />
-      {save.isError ? <p className="text-sm text-destructive">{save.error.message || 'Enregistrement impossible'}</p> : null}
+      <GroupsField allGroups={allGroups} selected={groupIds} onChange={setGroupIds} />
+      {save.isError ? <p className="text-base text-destructive">{save.error.message || 'Enregistrement impossible'}</p> : null}
       <Button type="submit" className="w-full" disabled={save.isPending}>
         {save.isPending ? 'Enregistrement…' : 'Enregistrer'}
       </Button>
@@ -531,35 +519,19 @@ function EditInviteForm({
 
 function RoleSelect({ id, value, onChange }: { id: string; value: InviteRole; onChange: (role: InviteRole) => void }) {
   return (
-    <select
+    <Select
       id={id}
-      className="block w-full rounded-md border bg-background px-2 py-1.5 text-sm"
       value={value}
-      onChange={(e) => onChange(e.target.value as InviteRole)}
-    >
-      <option value="member">Utilisateur (consultation seule)</option>
-      <option value="admin">Admin (création / modification / suppression)</option>
-    </select>
+      options={[
+        { value: 'member', label: ROLE_DESCRIPTIONS.member },
+        { value: 'admin', label: ROLE_DESCRIPTIONS.admin },
+      ]}
+      onChange={onChange}
+    />
   )
 }
 
-function GroupBadges({ groups, emptyLabel }: { groups: Array<{ id: string; name: string }>; emptyLabel: string }) {
-  return (
-    <div className="flex flex-wrap gap-1">
-      {groups.length === 0 ? (
-        <span className="text-xs text-muted-foreground">{emptyLabel}</span>
-      ) : (
-        groups.map((g) => (
-          <Badge key={g.id} variant="secondary">
-            {g.name}
-          </Badge>
-        ))
-      )}
-    </div>
-  )
-}
-
-function GroupCheckboxes({
+function GroupsField({
   allGroups,
   selected,
   onChange,
@@ -570,32 +542,17 @@ function GroupCheckboxes({
 }) {
   if (allGroups.length === 0) return null
   return (
-    <div className="space-y-1">
-      <p className="text-sm font-medium">Groupes (optionnel)</p>
-      <div className="flex flex-wrap gap-3">
-        {allGroups.map((grp) => (
-          <label key={grp.id} className="flex items-center gap-1.5 text-sm">
-            <Checkbox
-              checked={selected.has(grp.id)}
-              onCheckedChange={(checked) => {
-                const next = new Set(selected)
-                if (checked === true) next.add(grp.id)
-                else next.delete(grp.id)
-                onChange(next)
-              }}
-            />
-            {grp.name}
-          </label>
-        ))}
-      </div>
-    </div>
+    <fieldset>
+      <legend className="font-medium">Groupes (facultatif)</legend>
+      <GroupCheckboxes allGroups={allGroups} selected={selected} onChange={onChange} />
+    </fieldset>
   )
 }
 
 async function copyInviteLink(link: string) {
   try {
     await navigator.clipboard.writeText(link)
-    toast.success('Lien copié dans le presse-papier')
+    toast.success('Lien copié')
   } catch {
     toast.error('Copie impossible — sélectionnez le lien manuellement')
   }
@@ -644,17 +601,17 @@ function InviteDialogForm({
   if (inviteLink) {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          Lien copié — partagez-le vous-même avec la personne invitée.
+        <p className="text-base text-muted-foreground">
+          Le lien est prêt. Envoyez-le à la personne invitée, par message ou par e-mail.
         </p>
-        <code className="block w-full overflow-hidden rounded-md border bg-muted px-2 py-1.5 text-xs break-all">
+        <code className="block w-full overflow-hidden rounded-md border bg-muted px-2 py-1.5 text-base break-all">
           {inviteLink}
         </code>
-        <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => copyInviteLink(inviteLink)}>
-          Copier
+        <Button type="button" className="w-full" onClick={() => copyInviteLink(inviteLink)}>
+          Copier le lien
         </Button>
-        <Button type="button" className="w-full" onClick={onClose}>
-          Fermer
+        <Button type="button" variant="outline" className="w-full" onClick={onClose}>
+          Terminé
         </Button>
       </div>
     )
@@ -687,12 +644,12 @@ function InviteDialogForm({
         <Label htmlFor="invite-role">Rôle</Label>
         <RoleSelect id="invite-role" value={role} onChange={setRole} />
       </div>
-      <GroupCheckboxes allGroups={allGroups} selected={groupIds} onChange={setGroupIds} />
+      <GroupsField allGroups={allGroups} selected={groupIds} onChange={setGroupIds} />
       {createInvite.isError ? (
-        <p className="text-sm text-destructive">Invitation impossible (email déjà invité ou déjà membre ?)</p>
+        <p className="text-base text-destructive">Invitation impossible (email déjà invité ou déjà membre ?)</p>
       ) : null}
       <Button type="submit" className="w-full" disabled={createInvite.isPending}>
-        {createInvite.isPending ? 'Création…' : "Générer le lien d'invitation"}
+        {createInvite.isPending ? 'Création…' : "Créer le lien d'invitation"}
       </Button>
     </form>
   )

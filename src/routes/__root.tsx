@@ -30,9 +30,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootComponent() {
   useScreenViews()
-  // Toasts stay clear of the mini player.
+  // Toasts stay clear of the mini player and the phone menu.
   const playerOpen = usePlayback().track !== null
-  const toastOffset = { bottom: playerOpen ? 88 : 24 }
+  const toastOffset = { bottom: `calc(${playerOpen ? 88 : 24}px + var(--bottom-nav-height))` }
 
   return (
     <RootDocument>

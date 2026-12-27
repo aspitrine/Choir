@@ -44,3 +44,8 @@ export const AudioWaveform = Schema.Struct({
   durationMs: Schema.Int.pipe(Schema.between(1, 24 * 60 * 60 * 1000)),
 })
 export type AudioWaveform = typeof AudioWaveform.Type
+
+/** Recordings before scores: a displayed score fills the screen and would hide what follows it. */
+export function recordingsFirst<A extends { kind: string }>(assets: ReadonlyArray<A>): Array<A> {
+  return [...assets.filter((a) => a.kind === 'audio'), ...assets.filter((a) => a.kind !== 'audio')]
+}

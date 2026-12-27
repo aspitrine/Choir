@@ -17,7 +17,7 @@ export function DeleteOrganizationCard() {
   return (
     <Card className="border-destructive/40">
       <CardHeader>
-        <CardTitle>Zone dangereuse</CardTitle>
+        <CardTitle>Supprimer la chorale</CardTitle>
         <CardDescription>
           Supprime définitivement cette chorale : chants, partitions, audios, playlists, liens de
           partage, groupes et membres. Cette action est irréversible.
@@ -29,7 +29,7 @@ export function DeleteOrganizationCard() {
           disabled={deleteOrganization.isPending || deleteOrganization.isSuccess}
           onClick={async () => {
             const ok = await confirm({
-              title: 'Supprimer cette chorale',
+              title: 'Supprimer cette chorale ?',
               description:
                 'Toutes les données de cette chorale seront supprimées définitivement : chants, fichiers, playlists, liens de partage, groupes et membres. Cette action est irréversible.',
               confirmLabel: 'Supprimer définitivement',
@@ -38,7 +38,7 @@ export function DeleteOrganizationCard() {
             deleteOrganization.mutate()
           }}
         >
-          {deleteOrganization.isPending || deleteOrganization.isSuccess ? 'Suppression…' : 'Supprimer cette chorale'}
+          {deleteOrganization.isPending || deleteOrganization.isSuccess ? 'Suppression…' : 'Supprimer cette chorale…'}
         </Button>
       </CardContent>
     </Card>

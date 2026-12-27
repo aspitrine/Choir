@@ -9,9 +9,11 @@ test('switching choir refreshes the page in place', async ({ page }) => {
   const other = `Autre chorale ${run}`
 
   await gotoHydrated(page, '/songs')
-  const dialog = await openCreateDialog(page, 'Nouveau chant')
+  const dialog = await openCreateDialog(page, 'Ajouter un chant')
   await dialog.getByLabel('Titre').fill(song)
-  await dialog.getByRole('button', { name: 'Créer' }).click()
+  await dialog.getByRole('button', { name: 'Ajouter ce chant' }).click()
+  await expect(page.getByRole('heading', { name: song })).toBeVisible()
+  await gotoHydrated(page, '/songs')
   await expect(page.getByRole('link', { name: song })).toBeVisible()
 
   // Creating a choir makes it the active one: its song list is empty.

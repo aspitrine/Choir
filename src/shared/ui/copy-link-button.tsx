@@ -1,20 +1,28 @@
 import { useState } from 'react'
 import { Copy, Check } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/shared/ui/primitives/button'
 
-export function CopyLinkButton({ url }: { url: string }) {
+export function CopyLinkButton({ url, variant = 'outline' }: { url: string; variant?: 'default' | 'outline' }) {
   const [copied, setCopied] = useState(false)
 
   return (
-    <button
-      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
+    <Button
+      type="button"
+      variant={variant}
       onClick={async () => {
-        await navigator.clipboard.writeText(url)
+        try {
+          await navigator.clipboard.writeText(url)
+        } catch {
+          toast.error('Copie impossible sur cet appareil')
+          return
+        }
         setCopied(true)
-        setTimeout(() => setCopied(false), 1500)
+        setTimeout(() => setCopied(false), 2500)
       }}
     >
-      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-      {copied ? 'Copié' : 'Copier'}
-    </button>
+      {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+      {copied ? 'Lien copié' : 'Copier le lien'}
+    </Button>
   )
 }

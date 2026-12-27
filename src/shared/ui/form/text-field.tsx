@@ -27,7 +27,7 @@ export function TextField({
         autoFocus={autoFocus}
       />
       {errors.length > 0 ? (
-        <p className="text-sm text-destructive">
+        <p className="text-base text-destructive">
           {errors.map((e) => (typeof e === 'string' ? e : e.message)).join(', ')}
         </p>
       ) : null}

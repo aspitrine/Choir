@@ -73,7 +73,7 @@ export function EditSongForm({
         <form.AppField name="key" children={(field) => <field.TextField label="Tonalité" placeholder="Ré majeur" />} />
         <form.AppField name="tempo" children={(field) => <field.TextField label="Tempo" placeholder="90 BPM" />} />
       </div>
-      {updateSong.isError ? <p className="text-sm text-destructive">Impossible de modifier le chant</p> : null}
+      {updateSong.isError ? <p className="text-base text-destructive">Impossible de modifier le chant</p> : null}
       <form.AppForm>
         <form.SubmitButton label="Enregistrer" pendingLabel="Enregistrement…" />
       </form.AppForm>

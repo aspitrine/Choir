@@ -30,7 +30,7 @@ export function RouteError() {
     <Fallback title="Une erreur est survenue" description="Cette page n'a pas pu être chargée.">
       <Button onClick={() => router.invalidate()}>Réessayer</Button>
       <Button variant="outline" asChild>
-        <Link to="/dashboard">Tableau de bord</Link>
+        <Link to="/dashboard">Retour à l'accueil</Link>
       </Button>
     </Fallback>
   )

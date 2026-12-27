@@ -19,11 +19,12 @@ export function SharedBundles({ token, items }: { token: string; items: Array<Sh
 
   return (
     <section className="space-y-3">
-      <h2 className="text-sm font-semibold">Par pupitre</h2>
+      <h2 className="text-xl font-semibold">Répéter par pupitre</h2>
+      <p className="text-muted-foreground">Tous les enregistrements à la suite, et les partitions réunies en un seul document.</p>
       {bundles.map((bundle) => (
-        <div key={bundle.key} className="space-y-3 rounded-md border p-4">
+        <div key={bundle.key} className="space-y-3 rounded-md border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-medium">{bundle.audience}</h3>
+            <h3 className="text-lg font-semibold">{bundle.audience}</h3>
             {bundle.scores.length > 0 ? (
               <MergedPdfButton token={token} audience={bundle.audience} scores={bundle.scores} />
             ) : null}
@@ -176,7 +177,7 @@ function LoopPlaylistPlayer({ token, tracks }: { token: string; tracks: Array<Bu
         onEnded={() => playStep(1)}
         onError={onError}
       />
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
         <span className="truncate">
           {index + 1} / {tracks.length} · {fileTitle(current)}
         </span>
@@ -192,11 +193,11 @@ function LoopPlaylistPlayer({ token, tracks }: { token: string; tracks: Array<Bu
         ) : null}
       </div>
       {tracks.length > 1 ? (
-        <ol className="divide-y rounded-md border text-sm">
+        <ol className="divide-y rounded-md border">
           {tracks.map((t, i) => (
             <li key={t.key}>
               <button
-                className={`flex w-full gap-2 px-3 py-1.5 text-left hover:bg-accent ${i === index ? 'font-medium' : ''} ${failed.has(t.assetId) ? 'text-muted-foreground line-through' : ''}`}
+                className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent ${i === index ? 'bg-secondary font-medium' : ''} ${failed.has(t.assetId) ? 'text-muted-foreground line-through' : ''}`}
                 onClick={() => {
                   wantPlay.current = true
                   goTo(i)
@@ -258,7 +259,7 @@ function MergedPdfButton({
         {merge.isPending ? 'Fusion…' : `Partitions (${scores.length} PDF)`}
       </Button>
       <Dialog open={merged !== null} onOpenChange={(open) => !open && setMerged(null)}>
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="flex flex-col overflow-hidden sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Partitions — {audience}</DialogTitle>
             <DialogDescription>
@@ -267,7 +268,7 @@ function MergedPdfButton({
             </DialogDescription>
           </DialogHeader>
           {merged ? (
-            <div className="max-h-[70vh] space-y-2 overflow-y-auto">
+            <div className="min-h-0 space-y-2 overflow-y-auto">
               <PdfViewer url={merged.url} />
               <a
                 href={merged.url}
@@ -275,7 +276,7 @@ function MergedPdfButton({
                 onClick={() =>
                   track('file_download', { kind: 'merged_scores', source: 'shared_bundle', audience, score_count: scores.length })
                 }
-                className="inline-block text-xs text-muted-foreground hover:underline"
+                className="inline-block min-h-11 py-2 font-medium text-primary underline"
               >
                 Télécharger
               </a>

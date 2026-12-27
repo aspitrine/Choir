@@ -14,7 +14,7 @@ export function TablePager({
   if (totalPages <= 1) return null
 
   return (
-    <div className="flex items-center justify-between text-sm">
+    <div className="flex items-center justify-between text-base">
       <span className="text-muted-foreground">
         Page {page} / {totalPages}
       </span>
