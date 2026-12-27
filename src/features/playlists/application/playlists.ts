@@ -4,7 +4,7 @@ import { requireManager } from '@/features/auth/application/access'
 import type { Actor } from '@/features/auth/domain/roles'
 import { SongRepository } from '@/features/songs/application/ports'
 import { isPermutationOf } from '../domain/ordering'
-import type { CreatePlaylistInput, DuplicatePlaylistInput } from '../domain/playlist'
+import type { CreatePlaylistInput, DuplicatePlaylistInput, PlaylistListParams } from '../domain/playlist'
 import { selectUpcoming } from '../domain/upcoming'
 import { PlaylistRepository } from './ports'
 
@@ -16,8 +16,8 @@ const ownedPlaylist = (actor: Actor, playlistId: string) =>
 const managedPlaylist = (actor: Actor, playlistId: string) =>
   requireManager(actor).pipe(Effect.zipRight(ownedPlaylist(actor, playlistId)))
 
-export const listPlaylists = (actor: Actor) =>
-  Effect.flatMap(PlaylistRepository, (playlists) => playlists.list(actor.orgId))
+export const listPlaylists = (actor: Actor, params: PlaylistListParams) =>
+  Effect.flatMap(PlaylistRepository, (playlists) => playlists.list(actor.orgId, params))
 
 export const getPlaylistDetail = (actor: Actor, playlistId: string) =>
   Effect.gen(function* () {

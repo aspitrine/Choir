@@ -1,12 +1,11 @@
 import { Effect } from 'effect'
-import type { PageParams } from '@/shared/domain/pagination'
 import { FileStorage, removeObjects } from '@/shared/application/file-storage'
 import { requireManager } from '@/features/auth/application/access'
 import type { Actor } from '@/features/auth/domain/roles'
-import type { CreateSongInput } from '../domain/song'
+import type { CreateSongInput, SongListParams } from '../domain/song'
 import { AssetRepository, SongRepository } from './ports'
 
-export const listSongs = (actor: Actor, params: PageParams) =>
+export const listSongs = (actor: Actor, params: SongListParams) =>
   Effect.flatMap(SongRepository, (songs) => songs.list(actor.orgId, params))
 
 export const listAllSongs = (actor: Actor) => Effect.flatMap(SongRepository, (songs) => songs.listAll(actor.orgId))

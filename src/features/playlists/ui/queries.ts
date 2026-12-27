@@ -1,10 +1,12 @@
 import { queryOptions } from '@tanstack/react-query'
 import { getPlaylistFn, listPlaylistsFn, listUpcomingPlaylistsFn } from '@/features/playlists/server/playlists.functions'
 import { listShareLinksFn } from '@/features/sharing/server/sharing.functions'
+import type { PlaylistListParams } from '@/features/playlists/domain/playlist'
 import { playlistKeys } from './keys'
 
 export const playlistQueries = {
-  list: () => queryOptions({ queryKey: playlistKeys.list(), queryFn: () => listPlaylistsFn() }),
+  list: (params: PlaylistListParams) =>
+    queryOptions({ queryKey: playlistKeys.list(params), queryFn: () => listPlaylistsFn({ data: params }) }),
   upcoming: () => queryOptions({ queryKey: playlistKeys.upcoming(), queryFn: () => listUpcomingPlaylistsFn() }),
   /** Playlist, its ordered items and its event dates. */
   detail: (playlistId: string) =>

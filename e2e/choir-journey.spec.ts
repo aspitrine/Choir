@@ -277,6 +277,34 @@ test('director renames a playlist, then duplicates it with its songs', async ({ 
   await expect(page.getByText('Aucune date planifiée')).toBeVisible()
 })
 
+test('lists are sorted by title and can be re-sorted from their headers', async ({ page }) => {
+  // Songs so far: "Ave Verum" (Mozart) and "Kyrie" (no composer).
+  const titles = page.getByRole('row').getByRole('link')
+  const [ave, kyrie] = [songTitle, `Kyrie ${run}`]
+  await gotoHydrated(page, '/songs')
+  await expect(titles).toHaveText([ave, kyrie])
+  await expect(page.getByRole('columnheader', { name: 'Titre' })).toHaveAttribute('aria-sort', 'ascending')
+
+  await page.getByRole('button', { name: 'Titre' }).click()
+  await expect(titles).toHaveText([kyrie, ave])
+  await page.reload()
+  await expect(titles).toHaveText([kyrie, ave])
+
+  await page.getByRole('button', { name: 'Compositeur' }).click()
+  await expect(titles).toHaveText([ave, kyrie])
+
+  await gotoHydrated(page, '/playlists')
+  await expect(titles).toHaveText([`${playlistName} bis`, `${playlistName} bis (copie)`])
+  await page.getByRole('button', { name: 'Nom', exact: true }).click()
+  await expect(titles).toHaveText([`${playlistName} bis (copie)`, `${playlistName} bis`])
+
+  await gotoHydrated(page, '/groups')
+  const groups = page.getByRole('cell', { name: new RegExp(`${run}$`) })
+  await expect(groups).toHaveText([basse, soprano])
+  await page.getByRole('button', { name: 'Nom', exact: true }).click()
+  await expect(groups).toHaveText([soprano, basse])
+})
+
 test('director renames the choir', async ({ page }) => {
   await gotoHydrated(page, '/members')
   const rename = async (name: string) => {

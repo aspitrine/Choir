@@ -1,7 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { toggleSort } from '@/shared/domain/sorting'
+import { DEFAULT_SONG_SORT, type SongSortColumn } from '@/features/songs/domain/song'
 import { Input } from '@/shared/ui/primitives/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/primitives/table'
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/shared/ui/primitives/table'
+import { SortableTableHead } from '@/shared/ui/sortable-table-head'
 import { TablePager } from '@/shared/ui/table-pager'
 import { songQueries } from '@/features/songs/ui/queries'
 import { useSearchPaging } from '@/shared/ui/hooks/use-search-paging'
@@ -15,7 +18,12 @@ export function AddSongTable({
 }) {
   const { searchInput, setSearchInput, params, setPage } = useSearchPaging()
   const page = params.page
-  const { data: result } = useQuery(songQueries.list(params))
+  const [sorting, setSorting] = useState(DEFAULT_SONG_SORT)
+  const sortBy = (column: SongSortColumn) => {
+    setSorting(toggleSort(sorting, column))
+    setPage(() => 1)
+  }
+  const { data: result } = useQuery(songQueries.list({ ...params, ...sorting }))
   const [addingId, setAddingId] = useState<string | null>(null)
 
   const rows = (result?.rows ?? []).filter((s) => !excludeSongIds.has(s.id))
@@ -32,8 +40,8 @@ export function AddSongTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Titre</TableHead>
-            <TableHead>Compositeur</TableHead>
+            <SortableTableHead label="Titre" column="title" current={sorting} onSort={sortBy} />
+            <SortableTableHead label="Compositeur" column="composer" current={sorting} onSort={sortBy} />
           </TableRow>
         </TableHeader>
         <TableBody>

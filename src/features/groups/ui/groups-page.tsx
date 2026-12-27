@@ -1,5 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { toggleSort, type Sort } from '@/shared/domain/sorting'
 import { Button } from '@/shared/ui/primitives/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/shared/ui/primitives/card'
 import {
@@ -12,6 +13,7 @@ import {
 } from '@/shared/ui/primitives/dialog'
 import { Input } from '@/shared/ui/primitives/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/primitives/table'
+import { SortableTableHead } from '@/shared/ui/sortable-table-head'
 import { TablePager } from '@/shared/ui/table-pager'
 import { useAppForm } from '@/shared/ui/form/form'
 import { CreateGroupForm } from '@/features/groups/domain/group'
@@ -40,6 +42,9 @@ export function GroupsPage() {
     // Group names appear on files, share links and members.
     meta: { errorMessage: 'Suppression impossible', invalidates: [groupKeys.all, songKeys.all, playlistKeys.all, memberKeys.all] },
   })
+  const sorting: Sort<'name'> = { sort: 'name', dir: deps.dir }
+  const sortBy = () =>
+    navigate({ search: (prev) => ({ ...prev, dir: toggleSort(sorting, 'name').dir, page: undefined }) })
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const [open, setOpen] = useState(false)
 
@@ -94,7 +99,7 @@ export function GroupsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nom</TableHead>
+                <SortableTableHead label="Nom" column="name" current={sorting} onSort={sortBy} />
                 {isManager ? <TableHead className="w-0" /> : null}
               </TableRow>
             </TableHeader>

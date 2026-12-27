@@ -1,16 +1,15 @@
 import { createServerFn } from '@tanstack/react-start'
 import { Schema } from 'effect'
-import { PageParams } from '@/shared/domain/pagination'
 import { Id } from '@/shared/domain/schemas'
 import { decodeInput } from '@/shared/server/request'
 import { withActor } from '@/app/runtime'
-import { CreateGroupInput } from '../domain/group'
+import { CreateGroupInput, GroupSearchParams } from '../domain/group'
 import { createGroup, deleteGroup, listGroups, searchGroups } from '../application/groups'
 
 export const listGroupsFn = createServerFn({ method: 'GET' }).handler(() => withActor(listGroups))
 
 export const searchGroupsFn = createServerFn({ method: 'GET' })
-  .validator(decodeInput(PageParams))
+  .validator(decodeInput(GroupSearchParams))
   .handler(({ data }) => withActor((actor) => searchGroups(actor, data)))
 
 export const createGroupFn = createServerFn({ method: 'POST' })

@@ -1,4 +1,5 @@
 import { Schema } from 'effect'
+import { SortDirection } from '@/shared/domain/sorting'
 import { Id } from '@/shared/domain/schemas'
 
 export const CreatePlaylistInput = Schema.Struct({
@@ -39,3 +40,6 @@ export interface PlaylistEventDate {
   eventDate: Date
   createdAt: Date
 }
+
+export const PlaylistListParams = Schema.Struct({ dir: SortDirection })
+export type PlaylistListParams = typeof PlaylistListParams.Type

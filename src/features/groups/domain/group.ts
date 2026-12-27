@@ -1,4 +1,6 @@
 import { Schema } from 'effect'
+import { PageParams } from '@/shared/domain/pagination'
+import { SortDirection } from '@/shared/domain/sorting'
 
 const CreateGroupFormValues = Schema.Struct({
   name: Schema.String.pipe(
@@ -32,3 +34,6 @@ export interface Group {
   slug: string
   createdAt: Date
 }
+
+export const GroupSearchParams = Schema.extend(PageParams, Schema.Struct({ dir: SortDirection }))
+export type GroupSearchParams = typeof GroupSearchParams.Type

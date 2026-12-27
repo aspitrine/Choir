@@ -34,9 +34,18 @@ describe('playlists', () => {
     const other = actorOf((await seedOrg(t.db, 'B')).id)
     const p = await run(layer, createPlaylist(actorOf(org.id), { name: 'Noël', description: 'Messe de minuit' }))
     expect(p).toMatchObject({ name: 'Noël', description: 'Messe de minuit' })
-    expect(await run(layer, listPlaylists(actorOf(org.id)))).toHaveLength(1)
-    expect(await run(layer, listPlaylists(other))).toEqual([])
+    expect(await run(layer, listPlaylists(actorOf(org.id), { dir: 'asc' }))).toHaveLength(1)
+    expect(await run(layer, listPlaylists(other, { dir: 'asc' }))).toEqual([])
     expect(await fail(layer, getPlaylistDetail(other, p.id))).toBeInstanceOf(NotFoundError)
+  })
+
+  it('lists playlists by name, both ways', async () => {
+    const org = await seedOrg(t.db)
+    for (const name of ['Noël', 'été', 'Concert']) await seedPlaylist(t.db, org.id, name)
+    const names = async (dir: 'asc' | 'desc') =>
+      (await run(layer, listPlaylists(actorOf(org.id), { dir }))).map((p) => p.name)
+    expect(await names('asc')).toEqual(['Concert', 'été', 'Noël'])
+    expect(await names('desc')).toEqual(['Noël', 'été', 'Concert'])
   })
 
   it('appends songs, reorders and removes items', async () => {

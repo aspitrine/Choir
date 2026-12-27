@@ -1,6 +1,7 @@
 import { Effect, Layer } from 'effect'
-import { and, count, desc, eq, ilike, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, isNull, or } from 'drizzle-orm'
 import { Database } from '@/shared/infrastructure/db/database'
+import { alphabetical } from '@/shared/infrastructure/db/sorting'
 import { NotFoundError } from '@/shared/domain/errors'
 import { PAGE_SIZE, containsPattern } from '@/shared/domain/pagination'
 import { SongRepository } from '../application/ports'
@@ -33,20 +34,25 @@ export const DrizzleSongRepository = Layer.effect(
       )
 
     return {
-      list: (orgId, { q, page }) => {
+      list: (orgId, { q, page, sort, dir }) => {
         const pattern = containsPattern(q)
         const where = and(
           eq(song.organizationId, orgId),
           pattern ? or(ilike(song.title, pattern), ilike(song.composer, pattern)) : undefined,
         )
+        const order =
+          sort === 'composer'
+            ? // Songs without a composer stay last in both directions.
+              [asc(isNull(song.composer)), alphabetical(song.composer, dir), alphabetical(song.title)]
+            : [alphabetical(song.title, dir)]
         return Effect.promise(async () => {
           const [rows, [{ total }]] = await Promise.all([
             db
               .select()
               .from(song)
               .where(where)
-              // id breaks createdAt ties (bulk imports) so pages never overlap.
-              .orderBy(desc(song.createdAt), desc(song.id))
+              // id breaks ties (same title) so pages never overlap.
+              .orderBy(...order, asc(song.id))
               .limit(PAGE_SIZE)
               .offset((page - 1) * PAGE_SIZE),
             db.select({ total: count() }).from(song).where(where),

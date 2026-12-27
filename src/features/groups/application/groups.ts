@@ -1,6 +1,6 @@
 import { Effect } from 'effect'
 import { NotFoundError } from '@/shared/domain/errors'
-import type { PageParams } from '@/shared/domain/pagination'
+import type { GroupSearchParams } from '@/features/groups/domain/group'
 import { requireManager } from '@/features/auth/application/access'
 import type { Actor } from '@/features/auth/domain/roles'
 import { slugify } from '../domain/group'
@@ -8,7 +8,7 @@ import { GroupRepository } from './ports'
 
 export const listGroups = (actor: Actor) => Effect.flatMap(GroupRepository, (groups) => groups.list(actor.orgId))
 
-export const searchGroups = (actor: Actor, params: PageParams) =>
+export const searchGroups = (actor: Actor, params: GroupSearchParams) =>
   Effect.flatMap(GroupRepository, (groups) => groups.search(actor.orgId, params))
 
 export const createGroup = (actor: Actor, name: string) =>

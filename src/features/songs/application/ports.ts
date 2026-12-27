@@ -1,8 +1,8 @@
 import { Context, type Effect } from 'effect'
 import type { NotFoundError } from '@/shared/domain/errors'
-import type { Page, PageParams } from '@/shared/domain/pagination'
+import type { Page } from '@/shared/domain/pagination'
 import type { Group } from '@/features/groups/application/ports'
-import type { CreateSongInput, Song } from '../domain/song'
+import type { CreateSongInput, Song, SongListParams } from '../domain/song'
 import type { Asset, AudioWaveform } from '../domain/asset'
 
 export type { Asset, Song }
@@ -11,7 +11,7 @@ export type { Asset, Song }
 export class SongRepository extends Context.Tag('SongRepository')<
   SongRepository,
   {
-    readonly list: (orgId: string, params: PageParams) => Effect.Effect<Page<Song>>
+    readonly list: (orgId: string, params: SongListParams) => Effect.Effect<Page<Song>>
     readonly listAll: (orgId: string) => Effect.Effect<Array<Song>>
     readonly get: (orgId: string, songId: string) => Effect.Effect<Song, NotFoundError>
     readonly create: (orgId: string, input: CreateSongInput) => Effect.Effect<Song>

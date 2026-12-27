@@ -14,7 +14,7 @@ const covers = (prefix: ReadonlyArray<unknown>, key: ReadonlyArray<unknown>) =>
 
 describe('query keys', () => {
   it('songKeys.all covers lists and details; lists() spares details', () => {
-    const list = songKeys.list({ q: 'ave', page: 2 })
+    const list = songKeys.list({ q: 'ave', page: 2, sort: 'title', dir: 'asc' })
     const detail = songKeys.detail('s1')
     expect(covers(songKeys.all, list)).toBe(true)
     expect(covers(songKeys.all, detail)).toBe(true)

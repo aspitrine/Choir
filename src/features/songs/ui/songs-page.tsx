@@ -1,14 +1,16 @@
 import { Link, getRouteApi } from '@tanstack/react-router'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { toggleSort } from '@/shared/domain/sorting'
 import { Button } from '@/shared/ui/primitives/button'
 import { Card, CardContent } from '@/shared/ui/primitives/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from '@/shared/ui/primitives/dialog'
 import { Input } from '@/shared/ui/primitives/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/primitives/table'
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/shared/ui/primitives/table'
+import { SortableTableHead } from '@/shared/ui/sortable-table-head'
 import { TablePager } from '@/shared/ui/table-pager'
 import { useAppForm } from '@/shared/ui/form/form'
-import { CreateSongForm, type CreateSongInput } from '@/features/songs/domain/song'
+import { CreateSongForm, type CreateSongInput, type SongSortColumn } from '@/features/songs/domain/song'
 import { createSongFn } from '@/features/songs/server/songs.functions'
 import { songKeys, songQueries } from '@/features/songs/ui/queries'
 import { useIsManager } from '@/features/auth/ui/queries'
@@ -24,6 +26,8 @@ export function SongsPage() {
   const { q } = routeApi.useSearch()
   const navigate = routeApi.useNavigate()
   const [open, setOpen] = useState(isManager && total === 0)
+  const sortBy = (column: SongSortColumn) =>
+    navigate({ search: (prev) => ({ ...prev, ...toggleSort(deps, column), page: undefined }) })
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   const [searchInput, setSearchInput] = useState(q ?? '')
@@ -71,8 +75,8 @@ export function SongsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Titre</TableHead>
-                <TableHead>Compositeur</TableHead>
+                <SortableTableHead label="Titre" column="title" current={deps} onSort={sortBy} />
+                <SortableTableHead label="Compositeur" column="composer" current={deps} onSort={sortBy} />
               </TableRow>
             </TableHeader>
             <TableBody>

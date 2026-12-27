@@ -39,24 +39,35 @@ describe('groups', () => {
     for (let i = 0; i < PAGE_SIZE; i++) await seedGroup(t.db, org.id, `Pupitre ${i}`)
 
     expect(await run(layer, listGroups(actorOf(org.id)))).toHaveLength(PAGE_SIZE + 1)
-    const page2 = await run(layer, searchGroups(actorOf(org.id), { q: '', page: 2 }))
+    const page2 = await run(layer, searchGroups(actorOf(org.id), { q: '', page: 2, dir: 'asc' }))
     expect(page2).toMatchObject({ total: PAGE_SIZE + 1, page: 2 })
     expect(page2.rows).toHaveLength(1)
-    const found = await run(layer, searchGroups(actorOf(org.id), { q: 'alt', page: 1 }))
+    const found = await run(layer, searchGroups(actorOf(org.id), { q: 'alt', page: 1, dir: 'asc' }))
     expect(found.rows.map((g) => g.name)).toEqual(['Alto'])
 
     expect(await fail(layer, deleteGroup(actorOf(org.id), foreign.id))).toBeInstanceOf(NotFoundError)
   })
 
-  it('searches LIKE wildcards literally, in a stable order', async () => {
+  it('searches LIKE wildcards literally', async () => {
     const org = await seedOrg(t.db)
     await seedGroup(t.db, org.id, 'Ténors_1')
     await seedGroup(t.db, org.id, 'TénorsX1')
     await seedGroup(t.db, org.id, '100% jeunes')
-    const search = (q: string) => run(layer, searchGroups(actorOf(org.id), { q, page: 1 }))
+    const search = (q: string) => run(layer, searchGroups(actorOf(org.id), { q, page: 1, dir: 'asc' }))
     expect((await search('_1')).rows.map((g) => g.name)).toEqual(['Ténors_1'])
     expect((await search('%')).rows.map((g) => g.name)).toEqual(['100% jeunes'])
-    expect((await search('')).rows.map((g) => g.name)).toEqual(['100% jeunes', 'TénorsX1', 'Ténors_1'].sort())
+    expect((await search('')).rows.map((g) => g.name)).toHaveLength(3)
+  })
+})
+
+describe('group order', () => {
+  it('is alphabetical both ways, ignoring case and accents', async () => {
+    const org = await seedOrg(t.db)
+    for (const name of ['Ténors', 'altos', 'Élèves', 'Basses']) await seedGroup(t.db, org.id, name)
+    const names = async (dir: 'asc' | 'desc') =>
+      (await run(layer, searchGroups(actorOf(org.id), { q: '', page: 1, dir }))).rows.map((g) => g.name)
+    expect(await names('asc')).toEqual(['altos', 'Basses', 'Élèves', 'Ténors'])
+    expect(await names('desc')).toEqual(['Ténors', 'Élèves', 'Basses', 'altos'])
   })
 })
 

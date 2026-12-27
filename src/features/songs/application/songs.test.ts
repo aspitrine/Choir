@@ -5,6 +5,7 @@ import { ForbiddenError, NotFoundError, StorageError } from '@/shared/domain/err
 import { PAGE_SIZE } from '@/shared/domain/pagination'
 import { actorOf, createTestDb, fail, fakeStorage, run, testLayer, type TestDb } from '@/test/db'
 import { seedAsset, seedGroup, seedOrg, seedSong } from '@/test/fixtures'
+import { DEFAULT_SONG_SORT, type SongListParams } from '../domain/song'
 import { asset, song } from '../infrastructure/schema'
 import { createSong, deleteSong, getSongDetail, listAllSongs, listSongs, updateSong } from './songs'
 
@@ -60,27 +61,45 @@ describe('songs', () => {
     for (let i = 0; i < PAGE_SIZE + 5; i++) await seedSong(t.db, org.id, `Chant ${i}`)
     await run(layer, createSong(actor, { ...input, title: 'Requiem', composer: 'Fauré' }))
 
-    const page1 = await run(layer, listSongs(actor, { q: '', page: 1 }))
-    const page2 = await run(layer, listSongs(actor, { q: '', page: 2 }))
+    const page1 = await run(layer, listSongs(actor, { q: '', page: 1, ...DEFAULT_SONG_SORT }))
+    const page2 = await run(layer, listSongs(actor, { q: '', page: 2, ...DEFAULT_SONG_SORT }))
     expect(page1.total).toBe(PAGE_SIZE + 6)
     expect(page1.rows).toHaveLength(PAGE_SIZE)
     expect(page2.rows).toHaveLength(6)
-    expect((await run(layer, listSongs(actor, { q: ' faur ', page: 1 }))).rows.map((r) => r.title)).toEqual(['Requiem'])
-    expect((await run(layer, listSongs(actor, { q: 'REQUI', page: 1 }))).total).toBe(1)
+    expect((await run(layer, listSongs(actor, { q: ' faur ', page: 1, ...DEFAULT_SONG_SORT }))).rows.map((r) => r.title)).toEqual(['Requiem'])
+    expect((await run(layer, listSongs(actor, { q: 'REQUI', page: 1, ...DEFAULT_SONG_SORT }))).total).toBe(1)
   })
 
-  it('never repeats or skips songs across pages when creation times tie', async () => {
+  it('never repeats or skips songs across pages when titles tie', async () => {
     const org = await seedOrg(t.db)
-    for (let i = 0; i < PAGE_SIZE + 7; i++) {
-      const s = await seedSong(t.db, org.id, `Chant ${i}`)
-      await t.db.update(song).set({ createdAt: new Date('2026-01-01T00:00:00Z') }).where(eq(song.id, s.id))
-    }
+    for (let i = 0; i < PAGE_SIZE + 7; i++) await seedSong(t.db, org.id, 'Ave Maria')
     const actor = actorOf(org.id)
     const ids = [
-      ...(await run(layer, listSongs(actor, { q: '', page: 1 }))).rows,
-      ...(await run(layer, listSongs(actor, { q: '', page: 2 }))).rows,
+      ...(await run(layer, listSongs(actor, { q: '', page: 1, ...DEFAULT_SONG_SORT }))).rows,
+      ...(await run(layer, listSongs(actor, { q: '', page: 2, ...DEFAULT_SONG_SORT }))).rows,
     ].map((r) => r.id)
     expect(new Set(ids).size).toBe(PAGE_SIZE + 7)
+  })
+
+  it('sorts by title or composer, ignoring case and accents, songs without composer last', async () => {
+    const org = await seedOrg(t.db)
+    const actor = actorOf(org.id)
+    for (const [title, composer] of [
+      ['Zadok', 'Händel'],
+      ['Éternel', null],
+      ['ave verum', 'mozart'],
+      ['Requiem', 'Mozart'],
+      ['Fidelio', 'Élgar'],
+    ] as const) {
+      await run(layer, createSong(actor, { ...input, title, composer }))
+    }
+    const sorted = async (order: Pick<SongListParams, 'sort' | 'dir'>) =>
+      (await run(layer, listSongs(actor, { q: '', page: 1, ...order }))).rows.map((r) => r.title)
+
+    expect(await sorted(DEFAULT_SONG_SORT)).toEqual(['ave verum', 'Éternel', 'Fidelio', 'Requiem', 'Zadok'])
+    expect(await sorted({ sort: 'title', dir: 'desc' })).toEqual(['Zadok', 'Requiem', 'Fidelio', 'Éternel', 'ave verum'])
+    expect(await sorted({ sort: 'composer', dir: 'asc' })).toEqual(['Fidelio', 'Zadok', 'ave verum', 'Requiem', 'Éternel'])
+    expect(await sorted({ sort: 'composer', dir: 'desc' })).toEqual(['ave verum', 'Requiem', 'Zadok', 'Fidelio', 'Éternel'])
   })
 
   it('details files with presigned URLs for uploaded ones and their groups', async () => {

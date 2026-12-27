@@ -3,7 +3,7 @@ import { Schema } from 'effect'
 import { Id } from '@/shared/domain/schemas'
 import { decodeInput } from '@/shared/server/request'
 import { withActor } from '@/app/runtime'
-import { CreatePlaylistInput, DuplicatePlaylistInput, UpdatePlaylistInput } from '../domain/playlist'
+import { CreatePlaylistInput, DuplicatePlaylistInput, PlaylistListParams, UpdatePlaylistInput } from '../domain/playlist'
 import {
   addEventDate,
   addSongToPlaylist,
@@ -21,7 +21,9 @@ import {
 
 const ByPlaylist = Schema.Struct({ playlistId: Id })
 
-export const listPlaylistsFn = createServerFn({ method: 'GET' }).handler(() => withActor(listPlaylists))
+export const listPlaylistsFn = createServerFn({ method: 'GET' })
+  .validator(decodeInput(PlaylistListParams))
+  .handler(({ data }) => withActor((actor) => listPlaylists(actor, data)))
 
 export const listUpcomingPlaylistsFn = createServerFn({ method: 'GET' }).handler(() => withActor(listUpcomingPlaylists))
 

@@ -1,16 +1,15 @@
 import { createServerFn } from '@tanstack/react-start'
 import { Schema } from 'effect'
-import { PageParams } from '@/shared/domain/pagination'
 import { Id } from '@/shared/domain/schemas'
 import { decodeInput } from '@/shared/server/request'
 import { withActor } from '@/app/runtime'
-import { CreateSongInput, UpdateSongInput } from '../domain/song'
+import { CreateSongInput, SongListParams, UpdateSongInput } from '../domain/song'
 import { createSong, deleteSong, getSongDetail, listAllSongs, listSongs, updateSong } from '../application/songs'
 
 const BySong = Schema.Struct({ songId: Id })
 
 export const listSongsFn = createServerFn({ method: 'GET' })
-  .validator(decodeInput(PageParams))
+  .validator(decodeInput(SongListParams))
   .handler(({ data }) => withActor((actor) => listSongs(actor, data)))
 
 export const listAllSongsFn = createServerFn({ method: 'GET' }).handler(() => withActor(listAllSongs))

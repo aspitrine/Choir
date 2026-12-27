@@ -1,6 +1,7 @@
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link, getRouteApi, useNavigate } from '@tanstack/react-router'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { toggleSort, type Sort } from '@/shared/domain/sorting'
 import { Button } from '@/shared/ui/primitives/button'
 import { Card, CardContent } from '@/shared/ui/primitives/card'
 import {
@@ -12,13 +13,21 @@ import {
   DialogTrigger,
 } from '@/shared/ui/primitives/dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/primitives/table'
+import { SortableTableHead } from '@/shared/ui/sortable-table-head'
 import { useAppForm } from '@/shared/ui/form/form'
 import { PlaylistForm } from '@/features/playlists/domain/playlist'
 import { createPlaylistFn, duplicatePlaylistFn } from '@/features/playlists/server/playlists.functions'
 import { playlistKeys, playlistQueries } from '@/features/playlists/ui/queries'
 import { useIsManager } from '@/features/auth/ui/queries'
+
+const routeApi = getRouteApi('/_authed/playlists/')
+
 export function PlaylistsPage() {
-  const { data: playlists } = useSuspenseQuery(playlistQueries.list())
+  const deps = routeApi.useLoaderDeps()
+  const { data: playlists } = useSuspenseQuery(playlistQueries.list(deps))
+  const navigate = routeApi.useNavigate()
+  const sorting: Sort<'name'> = { sort: 'name', dir: deps.dir }
+  const sortBy = () => navigate({ search: (prev) => ({ ...prev, dir: toggleSort(sorting, 'name').dir }) })
   const isManager = useIsManager()
   const [open, setOpen] = useState(isManager && playlists.length === 0)
 
@@ -50,7 +59,7 @@ export function PlaylistsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Nom</TableHead>
+                <SortableTableHead label="Nom" column="name" current={sorting} onSort={sortBy} />
                 <TableHead>Description</TableHead>
                 {isManager ? <TableHead className="w-0" /> : null}
               </TableRow>

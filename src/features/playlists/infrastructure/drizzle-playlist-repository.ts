@@ -1,6 +1,7 @@
 import { Effect, Layer } from 'effect'
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { Database } from '@/shared/infrastructure/db/database'
+import { alphabetical } from '@/shared/infrastructure/db/sorting'
 import { NotFoundError } from '@/shared/domain/errors'
 import { song } from '@/features/songs/infrastructure/schema'
 import { PlaylistRepository } from '../application/ports'
@@ -10,13 +11,13 @@ import { playlist, playlistEventDate, playlistItem } from './schema'
 export const DrizzlePlaylistRepository = Layer.effect(
   PlaylistRepository,
   Effect.map(Database, (db) => ({
-    list: (orgId) =>
+    list: (orgId, { dir }) =>
       Effect.promise(() =>
         db
           .select()
           .from(playlist)
           .where(eq(playlist.organizationId, orgId))
-          .orderBy(desc(playlist.createdAt), desc(playlist.id)),
+          .orderBy(alphabetical(playlist.name, dir), asc(playlist.id)),
       ),
 
     get: (orgId, playlistId) =>

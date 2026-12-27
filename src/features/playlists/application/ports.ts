@@ -1,7 +1,7 @@
 import { Context, type Effect } from 'effect'
 import type { NotFoundError } from '@/shared/domain/errors'
 import type { Song } from '@/features/songs/application/ports'
-import type { CreatePlaylistInput, Playlist, PlaylistEventDate } from '../domain/playlist'
+import type { CreatePlaylistInput, Playlist, PlaylistEventDate, PlaylistListParams } from '../domain/playlist'
 
 export type { Playlist, PlaylistEventDate }
 export interface PlaylistItem {
@@ -14,7 +14,7 @@ export interface PlaylistItem {
 export class PlaylistRepository extends Context.Tag('PlaylistRepository')<
   PlaylistRepository,
   {
-    readonly list: (orgId: string) => Effect.Effect<Array<Playlist>>
+    readonly list: (orgId: string, params: PlaylistListParams) => Effect.Effect<Array<Playlist>>
     readonly get: (orgId: string, playlistId: string) => Effect.Effect<Playlist, NotFoundError>
     readonly create: (orgId: string, input: CreatePlaylistInput) => Effect.Effect<Playlist>
     readonly update: (playlistId: string, input: CreatePlaylistInput) => Effect.Effect<Playlist>

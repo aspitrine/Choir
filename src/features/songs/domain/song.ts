@@ -1,5 +1,7 @@
 import { Schema } from 'effect'
+import { PageParams } from '@/shared/domain/pagination'
 import { GroupIds, Id } from '@/shared/domain/schemas'
+import { SortDirection, type Sort } from '@/shared/domain/sorting'
 
 const OptionalText = (max: number) => Schema.NullOr(Schema.String.pipe(Schema.maxLength(max)))
 
@@ -31,6 +33,13 @@ export const CreateSongForm = Schema.standardSchemaV1(CreateSongFormValues)
 
 export const UpdateSongInput = Schema.extend(CreateSongInput, Schema.Struct({ songId: Id }))
 export type UpdateSongInput = typeof UpdateSongInput.Type
+
+export const SongSortColumn = Schema.Literal('title', 'composer')
+export type SongSortColumn = typeof SongSortColumn.Type
+export const DEFAULT_SONG_SORT: Sort<SongSortColumn> = { sort: 'title', dir: 'asc' }
+
+export const SongListParams = Schema.extend(PageParams, Schema.Struct({ sort: SongSortColumn, dir: SortDirection }))
+export type SongListParams = typeof SongListParams.Type
 
 export const AssetKind = Schema.Literal('score', 'audio')
 
